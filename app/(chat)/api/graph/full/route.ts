@@ -26,10 +26,18 @@ export async function GET(request: Request) {
         const service = getGraphRAGService();
         if (!service) {
             // Neo4j not configured
-            return new ChatSDKError('offline:chat').toResponse();
+            return new ChatSDKError('offline:api', 'Neo4j credentials not configured').toResponse();
         }
 
-        const { nodes: rawNodes, edges: rawEdges, urlToId } = await service.fetchEntireGraph(tenant);
+        let rawNodes: any[] = [];
+        let rawEdges: any[] = [];
+        let urlToId: Record<number | string, any> = {};
+        try {
+            ({ nodes: rawNodes, edges: rawEdges, urlToId } = await service.fetchEntireGraph(tenant));
+        } catch (neo4jErr: any) {
+            console.error('Neo4j fetchEntireGraph error:', neo4jErr);
+            return new ChatSDKError('offline:api', 'Neo4j connection failed or timed out').toResponse();
+        }
 
         // Build stable node map for URL lookup when adding citation indices to edges
         const nodeMap = new Map<string, any>(); // id -> node dict
@@ -91,8 +99,18 @@ export async function GET(request: Request) {
             },
             { status: 200 },
         );
-    } catch (error) {
+    } catch (error: any) {
         console.error('Full-graph API error:', error);
+        const msg = String(error?.message || error);
+        if (
+            error?.name === 'Neo4jError' ||
+            msg.includes('Neo4j') ||
+            msg.includes('Failed to connect') ||
+            msg.includes('SessionExpired') ||
+            msg.includes("Server didn't respond")
+        ) {
+            return new ChatSDKError('offline:api', 'Neo4j connection failed or timed out').toResponse();
+        }
         return new ChatSDKError('bad_request:api').toResponse();
     }
 }

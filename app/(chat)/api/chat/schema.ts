@@ -22,7 +22,7 @@ export const postRequestBodySchema = z.object({
     parts: z.array(partSchema),
   }),
   selectedVisibilityType: z.enum(['public', 'private']),
-  selectedBrandId: z.enum(['storyshift', 'usi', 'messinglaw', 'letsgobegreeat']).optional(),
+  selectedBrandId: z.string().optional(),
 });
 
 export type PostRequestBody = z.infer<typeof postRequestBodySchema>;

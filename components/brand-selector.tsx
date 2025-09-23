@@ -34,8 +34,8 @@ export function BrandSelector({ className }: { className?: string }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" className={cn('px-2 h-8 gap-2 brand-border-primary brand-glow border', className)}>
-                    <span className="truncate max-w-[120px] brand-gradient-text font-semibold">{brand.name}</span>
+                <Button variant="outline" className={cn('px-1.5 sm:px-2 h-8 gap-1 sm:gap-2 brand-border-primary brand-glow border', className)}>
+                    <span className="truncate max-w-[80px] sm:max-w-[120px] brand-gradient-text font-semibold text-xs sm:text-sm">{brand.name}</span>
                     {swatches}
                 </Button>
             </DropdownMenuTrigger>

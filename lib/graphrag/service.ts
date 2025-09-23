@@ -51,7 +51,19 @@ export class GraphRAGService {
     private database: string;
 
     constructor(uri: string, user: string, password: string, database: string = 'neo4j') {
-        this.driver = neo4j.driver(uri, neo4j.auth.basic(user, password));
+        const connectionTimeout =
+            Number.isFinite(Number(process.env.NEO4J_TIMEOUT_MS))
+                ? Number(process.env.NEO4J_TIMEOUT_MS)
+                : 15_000; // fail fast in prod rather than hanging 60s
+
+        this.driver = neo4j.driver(
+            uri,
+            neo4j.auth.basic(user, password),
+            {
+                // v5 driver honors timeout via config; encryption is determined by URI scheme (neo4j+s / bolt+s)
+                connectionTimeout,
+            }
+        );
         this.database = database;
     }
 

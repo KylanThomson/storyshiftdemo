@@ -1,75 +1,71 @@
 import { auth } from '@/app/(auth)/auth';
-import { getChatById, getVotesByChatId, voteMessage } from '@/lib/db/queries';
 import { ChatSDKError } from '@/lib/errors';
+import { getChatById, getVotesByChatId, voteMessage } from '@/lib/db/queries';
+import { z } from 'zod';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const chatId = searchParams.get('chatId');
 
   if (!chatId) {
-    return new ChatSDKError(
-      'bad_request:api',
-      'Parameter chatId is required.',
-    ).toResponse();
+    return new ChatSDKError('bad_request:api', 'Missing chatId in query').toResponse();
   }
 
   const session = await auth();
-
   if (!session?.user) {
-    return new ChatSDKError('unauthorized:vote').toResponse();
+    return new ChatSDKError('unauthorized:chat').toResponse();
   }
 
   const chat = await getChatById({ id: chatId });
-
   if (!chat) {
-    return new ChatSDKError('not_found:chat').toResponse();
+    // Return empty votes array to avoid 404 during initial chat creation race conditions
+    return Response.json([], { status: 200 });
   }
 
-  if (chat.userId !== session.user.id) {
-    return new ChatSDKError('forbidden:vote').toResponse();
+  // Only the owner can view votes for private chats
+  if (chat.visibility === 'private' && chat.userId !== session.user.id) {
+    return new ChatSDKError('forbidden:chat').toResponse();
   }
 
   const votes = await getVotesByChatId({ id: chatId });
-
   return Response.json(votes, { status: 200 });
 }
 
-export async function PATCH(request: Request) {
-  const {
-    chatId,
-    messageId,
-    type,
-  }: { chatId: string; messageId: string; type: 'up' | 'down' } =
-    await request.json();
+const patchSchema = z.object({
+  chatId: z.string().uuid(),
+  messageId: z.string().uuid(),
+  type: z.enum(['up', 'down']),
+});
 
-  if (!chatId || !messageId || !type) {
-    return new ChatSDKError(
-      'bad_request:api',
-      'Parameters chatId, messageId, and type are required.',
-    ).toResponse();
+export async function PATCH(request: Request) {
+  let body: z.infer<typeof patchSchema>;
+  try {
+    const json = await request.json();
+    body = patchSchema.parse(json);
+  } catch (error: any) {
+    const cause =
+      error?.issues ? JSON.stringify(error.issues) : 'Invalid request body';
+    return new ChatSDKError('bad_request:api', cause).toResponse();
   }
 
   const session = await auth();
-
   if (!session?.user) {
-    return new ChatSDKError('unauthorized:vote').toResponse();
+    return new ChatSDKError('unauthorized:chat').toResponse();
   }
 
-  const chat = await getChatById({ id: chatId });
-
+  const chat = await getChatById({ id: body.chatId });
   if (!chat) {
-    return new ChatSDKError('not_found:vote').toResponse();
+    return new ChatSDKError('not_found:chat').toResponse();
   }
-
   if (chat.userId !== session.user.id) {
-    return new ChatSDKError('forbidden:vote').toResponse();
+    return new ChatSDKError('forbidden:chat').toResponse();
   }
 
   await voteMessage({
-    chatId,
-    messageId,
-    type: type,
+    chatId: body.chatId,
+    messageId: body.messageId,
+    type: body.type,
   });
 
-  return new Response('Message voted', { status: 200 });
+  return Response.json({ ok: true }, { status: 200 });
 }

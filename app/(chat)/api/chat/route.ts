@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       id: string;
       message: ChatMessage;
       selectedVisibilityType: VisibilityType;
-      selectedBrandId?: BrandId;
+      selectedBrandId?: BrandId | string;
     } = requestBody;
 
     const session = await auth();
@@ -90,9 +90,13 @@ export async function POST(request: Request) {
     const chat = await getChatById({ id });
 
     if (!chat) {
-      const title = await generateTitleFromUserMessage({
-        message,
-      });
+      let title = 'New Chat';
+      try {
+        title = await generateTitleFromUserMessage({ message });
+      } catch (e) {
+        // Fallback title if model/provider is not configured in prod
+        title = 'New Chat';
+      }
 
       await saveChat({
         id,
@@ -126,7 +130,7 @@ export async function POST(request: Request) {
 
     // Route chats through Structured GraphRAG API with fallback to legacy
     try {
-      const company = brandIdToTenant(selectedBrandId);
+      const company = brandIdToTenant(selectedBrandId as BrandId);
       const userQuestion =
         message.parts
           .filter((part) => part.type === 'text')

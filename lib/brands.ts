@@ -1,6 +1,6 @@
 // Centralized multi-brand configuration
 
-export type BrandId = 'usi' | 'letsgobegreeat';
+export type BrandId = 'usi' | 'letsgobegreeat' | 'osaic';
 // export type BrandId = 'storyshift' | 'usi' | 'messinglaw' | 'letsgobegreeat';
 
 export type SuggestedAction = {
@@ -85,6 +85,43 @@ export const BRANDS: Record<BrandId, Brand> = {
                 title: 'How can I reduce',
                 label: 'my insurance premiums?',
                 action: 'How can I reduce my business insurance premiums while maintaining coverage?',
+            },
+        ],
+    },
+    osaic: {
+        id: 'osaic',
+        name: 'Osaic',
+        // TODO: replace with real Osaic logo asset when available
+        logo: '/images/osaic-logo.png',
+        colors: {
+            primary: '#15535e',
+            secondary: '#9ca3af',
+            accent: '#cbfa40',
+        },
+        suggestedActions: [
+            {
+                title: 'Optimize my portfolio across',
+                label: 'multiple custodians and platforms.',
+                action:
+                    'Leverage Osaic\'s multi-custodian flexibility (NFS, Pershing, Schwab, Fidelity IWS) to optimize my portfolio allocation. Analyze my current holdings across platforms, identify consolidation opportunities, and recommend the best custodial mix for my investment strategy and fee structure.',
+            },
+            {
+                title: 'Plan my advisory business',
+                label: 'transition or succession strategy.',
+                action:
+                    'Use Osaic\'s award-winning succession program and intelligent matchmaking platform to plan my business future. Analyze my practice valuation, explore acquisition opportunities with 20+ qualifying data points, and develop a customized transition roadmap with financing resources and confidential buyer matching.',
+            },
+            {
+                title: 'Get Osaic\'s latest market',
+                label: 'research and investment outlook.',
+                action:
+                    'Access Chief Market Strategist Phil Blancato\'s latest quarterly analysis, weekly market commentary, and 2025 investment themes. Review sector rotation opportunities, economic indicators, and tactical allocation adjustments based on Osaic Research team\'s institutional-grade market insights.',
+            },
+            {
+                title: 'Explore Osaic\'s custom-fit',
+                label: 'affiliation and business models.',
+                action:
+                    'Analyze which of Osaic\'s affiliation options best fits my practice: Independent (1099), RIA solutions, Supported Independence (W-2), or institutional partnerships. Compare technology platforms, payout structures, operational support levels, and transition benefits across their multi-affiliation architecture.',
             },
         ],
     },

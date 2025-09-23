@@ -312,7 +312,7 @@ function PureMultimodalInput({
         value={input}
         onChange={handleInput}
         className={cx(
-          'min-h-[24px] max-h-[calc(75dvh)] overflow-hidden resize-none rounded-2xl !text-base glass-chat brand-surface brand-border-accent brand-glow pb-10 pl-3 pr-20',
+          'min-h-[24px] max-h-[calc(75dvh)] overflow-hidden resize-none rounded-2xl !text-base glass-chat brand-surface brand-border-accent brand-glow pb-10 pl-3 pr-16 sm:pr-20',
           className,
         )}
         rows={2}
@@ -334,11 +334,11 @@ function PureMultimodalInput({
         }}
       />
 
-      <div className="absolute bottom-0 p-2 w-fit flex flex-row justify-start">
+      <div className="absolute bottom-0 p-1.5 sm:p-2 w-fit flex flex-row justify-start">
         <AttachmentsButton fileInputRef={fileInputRef} status={status} />
       </div>
 
-      <div className="absolute bottom-0 right-0 p-2 w-fit flex flex-row justify-end">
+      <div className="absolute bottom-0 right-0 p-1.5 sm:p-2 w-fit flex flex-row justify-end">
         {status !== 'ready' ? (
           <StopButton stop={stop} setMessages={setMessages} />
         ) : (

@@ -48,13 +48,12 @@ export function brandIdToTenant(id?: BrandId): string {
     switch (id) {
         case 'letsgobegreeat':
             return 'lets_go_be_great';
-        case 'messinglaw':
-            return 'messing_law';
         case 'usi':
             return 'usi';
-        case 'storyshift':
+        case 'osaic':
+            return 'osaic';
         default:
-            return 'storyshift';
+            return 'lets_go_be_great';
     }
 }
 

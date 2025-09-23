@@ -25,9 +25,15 @@ export function StructuredResponseComponent({
 
     const { Research, Chat_Response, Suggested_Actions } = structuredResponse;
 
+    // Defensive defaults for possibly missing fields from backend
+    const researchTargets = Array.isArray(Research?.targets) ? Research.targets : [];
+    const researchFindings = Array.isArray(Research?.findings) ? Research.findings : [];
+    const suggestedActions = Array.isArray(Suggested_Actions) ? Suggested_Actions : [];
+    const safeSources = Array.isArray(sources) ? sources : [];
+
     // Create a mapping of URLs to citation IDs for easy lookup
     const urlToCitationId = new Map<string, number>();
-    sources.forEach(source => {
+    safeSources.forEach(source => {
         urlToCitationId.set(source.url, source.id);
     });
 
@@ -35,11 +41,11 @@ export function StructuredResponseComponent({
         <div className={cn('flex flex-col gap-4', className)}>
             {/* Main Chat Response */}
             <div className="prose prose-sm max-w-none text-foreground prose-invert">
-                <Markdown>{Chat_Response}</Markdown>
+                <Markdown>{Chat_Response || ''}</Markdown>
             </div>
 
             {/* Research Section */}
-            {Research && (Research.targets.length > 0 || Research.findings.length > 0) && (
+            {(researchTargets.length > 0 || researchFindings.length > 0) && (
                 <div className="border border-border/50 rounded-lg overflow-hidden">
                     <button
                         onClick={() => setShowResearch(!showResearch)}
@@ -48,9 +54,9 @@ export function StructuredResponseComponent({
                         <div className="flex items-center gap-2">
                             <span>🔍</span>
                             <span>Research Findings</span>
-                            {Research.findings.length > 0 && (
+                            {researchFindings.length > 0 && (
                                 <span className="text-xs text-muted-foreground">
-                                    ({Research.findings.length} finding{Research.findings.length !== 1 ? 's' : ''})
+                                    ({researchFindings.length} finding{researchFindings.length !== 1 ? 's' : ''})
                                 </span>
                             )}
                         </div>
@@ -70,14 +76,14 @@ export function StructuredResponseComponent({
                             >
                                 <div className="p-4 space-y-4">
                                     {/* Research Targets */}
-                                    {Research.targets.length > 0 && (
+                                    {researchTargets.length > 0 && (
                                         <div>
                                             <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
                                                 <span>🎯</span>
                                                 Research Targets
                                             </h4>
                                             <div className="flex flex-wrap gap-2">
-                                                {Research.targets.map((target, index) => (
+                                                {researchTargets.map((target, index) => (
                                                     <span
                                                         key={index}
                                                         className="px-2 py-1 bg-secondary text-secondary-foreground rounded-md text-xs"
@@ -90,14 +96,14 @@ export function StructuredResponseComponent({
                                     )}
 
                                     {/* Research Findings */}
-                                    {Research.findings.length > 0 && (
+                                    {researchFindings.length > 0 && (
                                         <div>
                                             <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
                                                 <span>📋</span>
                                                 Key Findings
                                             </h4>
                                             <div className="space-y-3">
-                                                {Research.findings.map((finding, index) => {
+                                                {researchFindings.map((finding, index) => {
                                                     const citationId = urlToCitationId.get(finding.url);
                                                     return (
                                                         <div
@@ -141,7 +147,7 @@ export function StructuredResponseComponent({
             )}
 
             {/* Sources Section */}
-            {sources.length > 0 && (
+            {safeSources.length > 0 && (
                 <div className="border border-border/50 rounded-lg overflow-hidden">
                     <button
                         onClick={() => setShowSources(!showSources)}
@@ -151,7 +157,7 @@ export function StructuredResponseComponent({
                             <span>📚</span>
                             <span>Sources</span>
                             <span className="text-xs text-muted-foreground">
-                                ({sources.length} source{sources.length !== 1 ? 's' : ''})
+                                ({safeSources.length} source{safeSources.length !== 1 ? 's' : ''})
                             </span>
                         </div>
                         <span className={cn('transition-transform', showSources ? 'rotate-180' : '')}>
@@ -170,7 +176,7 @@ export function StructuredResponseComponent({
                             >
                                 <div className="p-4">
                                     <div className="space-y-2">
-                                        {sources.map((source) => (
+                                        {safeSources.map((source) => (
                                             <div
                                                 key={source.id}
                                                 className="flex items-center gap-3 p-2 rounded-md hover:bg-accent/20 transition-colors"

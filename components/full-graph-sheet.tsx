@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { RouteIcon } from '@/components/icons';
 import { useBranding } from '@/components/branding-provider';
@@ -21,6 +22,8 @@ export function FullGraphSheet({ className }: { className?: string }) {
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<FullGraphApiResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => { setMounted(true); }, []);
 
     // Fetch when opening if not already loaded (or on brand change)
     useEffect(() => {
@@ -37,8 +40,28 @@ export function FullGraphSheet({ className }: { className?: string }) {
                     cache: 'no-store',
                 });
                 if (!res.ok) {
-                    const text = await res.text().catch(() => '');
-                    throw new Error(`Failed to load graph: ${res.status} ${text}`);
+                    let message = `Knowledge graph unavailable (${res.status})`;
+                    try {
+                        const j = await res.json();
+                        if (j?.message) {
+                            message = j.message;
+                            if (j?.cause) message = `${message} — ${j.cause}`;
+                        }
+                    } catch {
+                        const text = await res.text().catch(() => '');
+                        if (text) message = `${message} ${text}`;
+                    }
+                    if (!canceled) {
+                        setError(message);
+                        setData({
+                            tenant: String(brandId),
+                            nodes: [],
+                            edges: [],
+                            types: [],
+                            sourcesByIndex: {},
+                        });
+                    }
+                    return;
                 }
                 const json = (await res.json()) as FullGraphApiResponse;
                 if (!canceled) setData(json);
@@ -61,11 +84,12 @@ export function FullGraphSheet({ className }: { className?: string }) {
         <>
             <Button variant="outline" className={className} onClick={() => setOpen(true)}>
                 <RouteIcon size={16} />
-                <span className="ml-2">Knowledge Graph</span>
+                <span className="ml-1 sm:ml-2 hidden sm:inline">Knowledge Graph</span>
+                <span className="ml-1 sm:hidden">Graph</span>
             </Button>
 
-            {open && (
-                <div className="fixed inset-0 z-50 bg-background">
+            {open && mounted && createPortal(
+                <div className="fixed inset-0 z-[9999] bg-background flex flex-col">
                     {/* Header */}
                     <div className="flex items-center justify-between px-6 py-4 border-b">
                         <div>
@@ -86,7 +110,7 @@ export function FullGraphSheet({ className }: { className?: string }) {
                     </div>
 
                     {/* Content */}
-                    <div className="h-[calc(100vh-80px)] p-4">
+                    <div className="flex-1 p-4 min-h-0 overflow-hidden">
                         {loading && (
                             <div className="flex items-center justify-center h-full">
                                 <div className="text-sm text-muted-foreground">Loading graph…</div>
@@ -116,7 +140,8 @@ export function FullGraphSheet({ className }: { className?: string }) {
                             </div>
                         )}
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </>
     );

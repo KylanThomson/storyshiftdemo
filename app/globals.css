@@ -492,4 +492,78 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
+
+    /* Mobile-specific improvements */
+    @media (max-width: 768px) {
+
+        /* Prevent horizontal overflow */
+        body {
+            overflow-x: hidden;
+        }
+
+        /* Ensure all containers stay within viewport */
+        * {
+            max-width: 100vw;
+            box-sizing: border-box;
+        }
+
+        .glass-chat {
+            backdrop-filter: blur(20px) saturate(140%);
+            -webkit-backdrop-filter: blur(20px) saturate(140%);
+        }
+
+        /* Improve touch targets on mobile */
+        button {
+            min-height: 44px;
+            min-width: 44px;
+        }
+
+        /* Better text sizing on mobile */
+        .text-xs {
+            font-size: 0.75rem;
+        }
+
+        .text-sm {
+            font-size: 0.875rem;
+        }
+
+        /* Improve scrolling on mobile */
+        .overflow-x-scroll {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .overflow-x-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Better spacing for mobile messages */
+        .group\/message {
+            margin-bottom: 1rem;
+        }
+
+        /* Improve input area on mobile */
+        textarea {
+            font-size: 16px;
+            /* Prevents zoom on iOS */
+        }
+
+        /* Ensure header elements don't overflow */
+        header {
+            min-width: 0;
+        }
+
+        header>* {
+            flex-shrink: 1;
+            min-width: 0;
+        }
+
+        /* Prevent button text from causing overflow */
+        button span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
 }

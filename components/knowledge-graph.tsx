@@ -282,8 +282,8 @@ function estimateTextWidth(charCount: number, fontSize = 12): number {
 }
 
 const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
-    nodes,
-    edges,
+    nodes = [],
+    edges = [],
     types,
     className,
     height,
@@ -304,6 +304,17 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
     const [showOntologyView, setShowOntologyView] = useState(false);
     const [showTaxonomyBrowser, setShowTaxonomyBrowser] = useState(false);
     const [showGraphStats, setShowGraphStats] = useState(false);
+    // Collapsible toolbar state (used by mobile toolbar; desktop minimize can be added to toggle this too)
+    const [controlsCollapsed, setControlsCollapsed] = useState(false);
+    // Expanded zoom range for power users (up to 800%)
+    const MAX_ZOOM = 8;
+    const MIN_ZOOM = 0.1;
+    // Touch interaction state
+    const [isTouching, setIsTouching] = useState(false);
+    const [isPinching, setIsPinching] = useState(false);
+    const touchLastRef = useRef({ x: 0, y: 0 });
+    const pinchStartDistRef = useRef(0);
+    const pinchStartScaleRef = useRef(1);
 
     const { degreeMap, isolatesCount, relationTypes, maxDegreeValue } = useMemo(() => {
         const m = new Map<string, number>();
@@ -425,10 +436,55 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
         setIsDragging(false);
     }, []);
 
+    // Touch gesture handlers for pan and pinch-to-zoom
+    const handleTouchStart = useCallback((e: React.TouchEvent) => {
+        if (e.touches.length === 1) {
+            setIsTouching(true);
+            setIsPinching(false);
+            touchLastRef.current = {
+                x: e.touches[0].clientX - transform.x,
+                y: e.touches[0].clientY - transform.y,
+            };
+        } else if (e.touches.length === 2) {
+            setIsTouching(false);
+            setIsPinching(true);
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            pinchStartDistRef.current = Math.hypot(dx, dy);
+            pinchStartScaleRef.current = transform.scale;
+        }
+    }, [transform.x, transform.y, transform.scale]);
+
+    const handleTouchMove = useCallback((e: React.TouchEvent) => {
+        if (isPinching && e.touches.length === 2) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy);
+            const factor = dist / Math.max(1, pinchStartDistRef.current);
+            const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartScaleRef.current * factor));
+            setTransform(prev => ({ ...prev, scale: newScale }));
+            return;
+        }
+        if (isTouching && e.touches.length === 1) {
+            e.preventDefault();
+            const tx = e.touches[0].clientX - touchLastRef.current.x;
+            const ty = e.touches[0].clientY - touchLastRef.current.y;
+            setTransform(prev => ({ ...prev, x: tx, y: ty }));
+        }
+    }, [isTouching, isPinching]);
+
+    const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+        if (e.touches.length === 0) {
+            setIsTouching(false);
+            setIsPinching(false);
+        }
+    }, []);
+
     const handleWheel = useCallback((e: React.WheelEvent) => {
         e.preventDefault();
         const delta = e.deltaY > 0 ? 0.9 : 1.1;
-        const newScale = Math.max(0.1, Math.min(3, transform.scale * delta));
+        const newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, transform.scale * delta));
 
         setTransform(prev => ({
             ...prev,
@@ -438,7 +494,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
 
     // Zoom controls
     const zoomIn = useCallback(() => {
-        const newScale = Math.min(3, transform.scale * 1.2);
+        const newScale = Math.min(MAX_ZOOM, transform.scale * 1.2);
         setTransform(prev => ({
             ...prev,
             scale: newScale
@@ -446,7 +502,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
     }, [transform.scale]);
 
     const zoomOut = useCallback(() => {
-        const newScale = Math.max(0.1, transform.scale * 0.8);
+        const newScale = Math.max(MIN_ZOOM, transform.scale * 0.8);
         setTransform(prev => ({
             ...prev,
             scale: newScale
@@ -877,7 +933,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                                         <div className="relative group">
                                             <div className="p-3 rounded-lg border border-border/50 hover:bg-accent/20 transition-colors cursor-help">
                                                 <div className="text-2xl font-bold text-primary">
-                                                    {(edges.length * 2 / nodes.length).toFixed(1)}
+                                                    {nodes.length > 0 ? (edges.length * 2 / nodes.length).toFixed(1) : '0.0'}
                                                 </div>
                                                 <div className="text-sm text-muted-foreground">Avg Degree</div>
                                             </div>
@@ -891,7 +947,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                                         <div className="relative group">
                                             <div className="p-3 rounded-lg border border-border/50 hover:bg-accent/20 transition-colors cursor-help">
                                                 <div className="text-2xl font-bold text-primary">
-                                                    {((edges.length * 2) / (nodes.length * (nodes.length - 1)) * 100).toFixed(2)}%
+                                                    {nodes.length > 1 ? ((edges.length * 2) / (nodes.length * (nodes.length - 1)) * 100).toFixed(2) : '0.00'}%
                                                 </div>
                                                 <div className="text-sm text-muted-foreground">Graph Density</div>
                                             </div>
@@ -945,8 +1001,8 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                 </div>
             )}
 
-            {/* Fixed Knowledge Graph Toolbar */}
-            <div className="fixed top-4 right-4 z-50">
+            {/* Fixed Knowledge Graph Toolbar (desktop only) */}
+            <div className="hidden md:block fixed top-4 right-4 z-50">
                 <div className="bg-background/95 backdrop-blur-sm border border-border/50 rounded-xl shadow-xl p-3">
                     {/* Toolbar Header */}
                     <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/30">
@@ -954,19 +1010,28 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                             <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
                             <span className="text-sm font-semibold text-foreground">Graph Controls</span>
                         </div>
-                        {onClose && (
+                        <div className="flex items-center gap-1">
                             <button
-                                onClick={onClose}
+                                onClick={() => setControlsCollapsed((v) => !v)}
                                 className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
-                                title="Close knowledge graph"
+                                title={controlsCollapsed ? 'Expand controls' : 'Minimize controls'}
                             >
-                                ✕
+                                {controlsCollapsed ? '▣' : '▁'}
                             </button>
-                        )}
+                            {onClose && (
+                                <button
+                                    onClick={onClose}
+                                    className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
+                                    title="Close knowledge graph"
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Zoom Controls Section */}
-                    <div className="mb-3">
+                    <div className={cn("mb-3", controlsCollapsed && "hidden")}>
                         <div className="flex items-center justify-between mb-2">
                             <div className="text-xs text-muted-foreground font-medium">Zoom</div>
                             <div className="text-xs text-muted-foreground font-mono">
@@ -992,7 +1057,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                     </div>
 
                     {/* View Controls Section */}
-                    <div className="mb-3">
+                    <div className={cn("mb-3", controlsCollapsed && "hidden")}>
                         <div className="text-xs text-muted-foreground mb-2 font-medium">View</div>
                         <div className="flex flex-col gap-2">
                             <button
@@ -1053,7 +1118,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                     </div>
 
                     {/* Filters Section */}
-                    <div className="mb-3">
+                    <div className={cn("mb-3", controlsCollapsed && "hidden")}>
                         <div className="text-xs text-muted-foreground mb-2 font-medium">Filters & Analysis</div>
                         <div className="flex flex-col gap-2">
                             <button
@@ -1096,7 +1161,7 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                     </div>
 
                     {/* Graph Info Section */}
-                    <div>
+                    <div className={cn(controlsCollapsed && "hidden")}>
                         <div className="text-xs text-muted-foreground mb-2 font-medium">Graph Info</div>
                         <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs">
@@ -1118,18 +1183,132 @@ const KnowledgeGraphViewer = memo(function KnowledgeGraphViewer({
                 </div>
             </div>
 
+            {/* Mobile toolbar (bottom, compact) */}
+            <div className="md:hidden fixed bottom-4 inset-x-0 z-50 px-4">
+                {controlsCollapsed ? (
+                    <div className="flex justify-end">
+                        <button
+                            onClick={() => setControlsCollapsed(false)}
+                            className="bg-background/95 backdrop-blur-sm border border-border/50 rounded-full p-3 shadow-xl"
+                            title="Show controls"
+                            aria-label="Show controls"
+                        >
+                            ⚙️
+                        </button>
+                    </div>
+                ) : (
+                    <div className="mx-auto max-w-full bg-background/95 backdrop-blur-sm border border-border/50 rounded-full shadow-xl px-2 py-2 flex items-center gap-2 overflow-x-scroll">
+                        <button
+                            onClick={zoomOut}
+                            className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center shrink-0"
+                            title="Zoom out"
+                            aria-label="Zoom out"
+                        >
+                            −
+                        </button>
+                        <button
+                            onClick={zoomIn}
+                            className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center shrink-0"
+                            title="Zoom in"
+                            aria-label="Zoom in"
+                        >
+                            +
+                        </button>
+                        <button
+                            onClick={resetView}
+                            className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center shrink-0"
+                            title="Reset view"
+                            aria-label="Reset view"
+                        >
+                            ↺
+                        </button>
+                        <div className="px-2 text-xs font-mono text-muted-foreground shrink-0">
+                            {Math.round(transform.scale * 100)}%
+                        </div>
+                        <button
+                            onClick={() => setShowLegend((v) => !v)}
+                            className={cn("w-8 h-8 rounded-full border flex items-center justify-center shrink-0",
+                                showLegend ? "bg-primary text-primary-foreground border-primary" : "border-border/50")}
+                            title="Entity legend"
+                            aria-label="Entity legend"
+                        >
+                            🏷️
+                        </button>
+                        <button
+                            onClick={() => setShowIsolates((v) => !v)}
+                            className={cn("w-8 h-8 rounded-full border flex items-center justify-center shrink-0",
+                                showIsolates ? "bg-primary text-primary-foreground border-primary" : "border-border/50")}
+                            title="Toggle isolates"
+                            aria-label="Toggle isolates"
+                        >
+                            {showIsolates ? '👁️' : '👁️‍🗨️'}
+                        </button>
+                        <button
+                            onClick={() => setShowOntologyView((v) => !v)}
+                            className={cn("w-8 h-8 rounded-full border flex items-center justify-center shrink-0",
+                                showOntologyView ? "bg-primary text-primary-foreground border-primary" : "border-border/50")}
+                            title="Ontology view"
+                            aria-label="Ontology view"
+                        >
+                            🏗️
+                        </button>
+                        <button
+                            onClick={() => setShowTaxonomyBrowser((v) => !v)}
+                            className={cn("w-8 h-8 rounded-full border flex items-center justify-center shrink-0",
+                                showTaxonomyBrowser ? "bg-primary text-primary-foreground border-primary" : "border-border/50")}
+                            title="Taxonomy browser"
+                            aria-label="Taxonomy browser"
+                        >
+                            📊
+                        </button>
+                        <button
+                            onClick={() => setShowGraphStats((v) => !v)}
+                            className={cn("w-8 h-8 rounded-full border flex items-center justify-center shrink-0",
+                                showGraphStats ? "bg-primary text-primary-foreground border-primary" : "border-border/50")}
+                            title="Graph statistics"
+                            aria-label="Graph statistics"
+                        >
+                            📈
+                        </button>
+                        {onClose && (
+                            <button
+                                onClick={onClose}
+                                className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center shrink-0"
+                                title="Close"
+                                aria-label="Close"
+                            >
+                                ✕
+                            </button>
+                        )}
+                        <button
+                            onClick={() => setControlsCollapsed(true)}
+                            className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center shrink-0"
+                            title="Minimize controls"
+                            aria-label="Minimize controls"
+                        >
+                            ▁
+                        </button>
+                    </div>
+                )}
+            </div>
+
             <div
                 className="w-full h-full overflow-hidden cursor-grab active:cursor-grabbing"
+                style={{ touchAction: 'none' }}
                 onMouseDown={handleMouseDown}
                 onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUp}
                 onMouseLeave={handleMouseUp}
                 onWheel={handleWheel}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
             >
                 <svg
                     ref={svgRef}
                     width="100%"
-                    height={height ?? Math.min(600, viewBoxHeight)}
+                    height="100%"
                     viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
                     xmlns="http://www.w3.org/2000/svg"
                     style={{

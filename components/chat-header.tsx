@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button';
 import { UI_SIZES } from '@/lib/brands';
 import { BrandSelector } from '@/components/brand-selector';
 import { FullGraphSheet } from '@/components/full-graph-sheet';
+import { DocsDropdown } from '@/components/docs-dropdown';
 import { PlusIcon, VercelIcon } from './icons';
 import { useSidebar } from './ui/sidebar';
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { type VisibilityType, VisibilitySelector } from './visibility-selector';
 import type { Session } from 'next-auth';
@@ -30,55 +31,65 @@ function PureChatHeader({
 }) {
   const router = useRouter();
   const { open } = useSidebar();
-
   const { width: windowWidth } = useWindowSize();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  // Determine if we should show the logo (mobile) and new chat button (desktop only)
+  const shouldShowLogo = isClient && (!open || (windowWidth && windowWidth < 768));
+  const shouldShowNewChatButton = isClient && !open && windowWidth && windowWidth >= 768;
 
   return (
-    <header className="relative overflow-hidden flex sticky top-0 z-20 glass brand-glow brand-border-primary py-1.5 items-center px-2 md:px-2 gap-2">
+    <header className="relative overflow-hidden flex sticky top-0 z-20 glass brand-glow brand-border-primary py-1.5 items-center px-2 md:px-2 gap-1 md:gap-2">
       <SidebarToggle />
 
-      {(!open || windowWidth < 768) && (
-        <>
-          <Logo
-            href="/"
-            size={UI_SIZES.header}
-            showText={false}
-            className="order-1"
-          />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                className="order-2 md:order-1 md:px-2 px-2 md:h-fit ml-auto md:ml-0 brand-border-primary brand-glow"
-                onClick={() => {
-                  router.push('/');
-                  router.refresh();
-                }}
-              >
-                <PlusIcon />
-                <span className="md:sr-only">New Chat</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>New Chat</TooltipContent>
-          </Tooltip>
-        </>
+      {shouldShowLogo && (
+        <Logo
+          href="/"
+          size={UI_SIZES.header}
+          showText={false}
+          className="order-1 flex-shrink-0"
+        />
       )}
 
+      {shouldShowNewChatButton && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              className="order-2 md:order-1 px-2 h-fit ml-0 brand-border-primary brand-glow flex-shrink-0"
+              onClick={() => {
+                router.push('/');
+                router.refresh();
+              }}
+            >
+              <PlusIcon size={16} />
+              <span className="ml-1">New Chat</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>New Chat</TooltipContent>
+        </Tooltip>
+      )}
 
       {!isReadonly && (
         <VisibilitySelector
           chatId={chatId}
           selectedVisibilityType={selectedVisibilityType}
-          className="order-1 md:order-3"
+          className="order-1 md:order-3 flex-shrink-0"
         />
       )}
 
-      <BrandSelector className="order-4 md:ml-auto" />
-
-      <FullGraphSheet className="order-5 md:ml-2" />
+      <div className="flex items-center gap-1 md:gap-2 ml-auto order-4">
+        <DocsDropdown className="flex-shrink-0" />
+        <BrandSelector className="flex-shrink-0" />
+        <FullGraphSheet className="flex-shrink-0" />
+      </div>
 
       <Button
-        className="bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-zinc-50 dark:text-zinc-900 hidden md:flex py-1.5 px-2 h-fit md:h-[34px] order-6"
+        className="bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-zinc-50 dark:text-zinc-900 hidden md:flex py-1.5 px-2 h-fit md:h-[34px] order-6 flex-shrink-0"
         asChild
       >
         <Link
