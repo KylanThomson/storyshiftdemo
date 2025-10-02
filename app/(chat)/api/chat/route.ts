@@ -70,63 +70,79 @@ export async function POST(request: Request) {
       selectedBrandId?: BrandId | string;
     } = requestBody;
 
-    const session = await auth();
+    // Check for API key authentication
+    const apiKey = request.headers.get('x-api-key');
+    const expectedApiKey = process.env.API_SECRET_KEY;
+    const isApiKeyAuth = apiKey && expectedApiKey && apiKey === expectedApiKey;
 
-    if (!session?.user) {
-      return new ChatSDKError('unauthorized:chat').toResponse();
-    }
+    // If not using API key auth, check for session
+    let session = null;
+    let userId = 'api-user'; // Default for API key requests
 
-    const userType: UserType = session.user.type;
+    if (!isApiKeyAuth) {
+      session = await auth();
 
-    const messageCount = await getMessageCountByUserId({
-      id: session.user.id,
-      differenceInHours: 24,
-    });
-
-    if (messageCount > entitlementsByUserType[userType].maxMessagesPerDay) {
-      return new ChatSDKError('rate_limit:chat').toResponse();
-    }
-
-    const chat = await getChatById({ id });
-
-    if (!chat) {
-      let title = 'New Chat';
-      try {
-        title = await generateTitleFromUserMessage({ message });
-      } catch (e) {
-        // Fallback title if model/provider is not configured in prod
-        title = 'New Chat';
+      if (!session?.user) {
+        return new ChatSDKError('unauthorized:chat').toResponse();
       }
 
-      await saveChat({
-        id,
-        userId: session.user.id,
-        title,
-        visibility: selectedVisibilityType,
+      userId = session.user.id;
+
+      const userType: UserType = session.user.type;
+
+      const messageCount = await getMessageCountByUserId({
+        id: session.user.id,
+        differenceInHours: 24,
       });
-    } else {
-      if (chat.userId !== session.user.id) {
-        return new ChatSDKError('forbidden:chat').toResponse();
+
+      if (messageCount > entitlementsByUserType[userType].maxMessagesPerDay) {
+        return new ChatSDKError('rate_limit:chat').toResponse();
       }
     }
 
-    // Persist the user's message
-    await saveMessages({
-      messages: [
-        {
-          chatId: id,
-          id: message.id,
-          role: 'user',
-          parts: message.parts,
-          attachments: [],
-          createdAt: new Date(),
-        },
-      ],
-    });
+    // Skip database operations for API key requests (stateless)
+    if (!isApiKeyAuth) {
+      const chat = await getChatById({ id });
 
-    // Create a stream id (kept for UI compatibility even though we're returning JSON)
-    const streamId = generateUUID();
-    await createStreamId({ streamId, chatId: id });
+      if (!chat) {
+        let title = 'New Chat';
+        try {
+          title = await generateTitleFromUserMessage({ message });
+        } catch (e) {
+          // Fallback title if model/provider is not configured in prod
+          title = 'New Chat';
+        }
+
+        await saveChat({
+          id,
+          userId,
+          title,
+          visibility: selectedVisibilityType,
+        });
+      } else {
+        if (chat.userId !== userId) {
+          return new ChatSDKError('forbidden:chat').toResponse();
+        }
+      }
+
+      // Persist the user's message
+      await saveMessages({
+        messages: [
+          {
+            chatId: id,
+            id: message.id,
+            role: 'user',
+            parts: message.parts,
+            attachments: [],
+            createdAt: new Date(),
+          },
+        ],
+      });
+
+      // Create a stream id (kept for UI compatibility even though we're returning JSON)
+      const streamId = generateUUID();
+      await createStreamId({ streamId, chatId: id });
+    }
 
     // Route chats through Structured GraphRAG API with fallback to legacy
     try {
@@ -186,16 +202,19 @@ export async function POST(request: Request) {
         console.log('✅ Successfully used legacy GraphRAG API');
       }
 
-      const graphRAGMessage = {
-        id: responseId,
-        role: 'assistant' as const,
-        parts: [{ type: 'text' as const, text: textBody }],
-        createdAt: new Date(),
-        attachments: [],
-        chatId: id,
-      };
+      // Only save messages for authenticated users, not API key requests
+      if (!isApiKeyAuth) {
+        const graphRAGMessage = {
+          id: responseId,
+          role: 'assistant' as const,
+          parts: [{ type: 'text' as const, text: textBody }],
+          createdAt: new Date(),
+          attachments: [],
+          chatId: id,
+        };
 
-      await saveMessages({ messages: [graphRAGMessage] });
+        await saveMessages({ messages: [graphRAGMessage] });
+      }
 
       // Return the complete message as JSON since GraphRAG doesn't stream
       return Response.json({
