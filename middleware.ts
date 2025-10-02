@@ -25,8 +25,16 @@ export async function middleware(request: NextRequest) {
     const apiKey = request.headers.get('x-api-key');
     const expectedApiKey = process.env.API_SECRET_KEY;
 
+    console.log('[Middleware] API Key Check:', {
+      hasApiKeyHeader: !!apiKey,
+      hasEnvVar: !!expectedApiKey,
+      apiKeyMatch: apiKey && expectedApiKey && apiKey === expectedApiKey,
+      pathname
+    });
+
     if (apiKey && expectedApiKey && apiKey === expectedApiKey) {
       // Valid API key provided - allow access without session
+      console.log('[Middleware] API Key validated - allowing access');
       return NextResponse.next();
     }
     // No valid API key - continue to regular auth flow below
