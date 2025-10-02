@@ -29,7 +29,10 @@ export async function middleware(request: NextRequest) {
       hasApiKeyHeader: !!apiKey,
       hasEnvVar: !!expectedApiKey,
       apiKeyMatch: apiKey && expectedApiKey && apiKey === expectedApiKey,
-      pathname
+      pathname,
+      // Show first 10 and last 10 chars to debug without exposing full key
+      receivedKeyPreview: apiKey ? `${apiKey.substring(0, 10)}...${apiKey.substring(apiKey.length - 10)}` : 'none',
+      expectedKeyPreview: expectedApiKey ? `${expectedApiKey.substring(0, 10)}...${expectedApiKey.substring(expectedApiKey.length - 10)}` : 'none'
     });
 
     if (apiKey && expectedApiKey && apiKey === expectedApiKey) {
