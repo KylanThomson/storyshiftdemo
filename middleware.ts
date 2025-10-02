@@ -17,6 +17,21 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  /*
+   * API Key Authentication for service-to-service communication
+   * Allows external applications to access API endpoints using a secret key
+   */
+  if (pathname.startsWith('/api/')) {
+    const apiKey = request.headers.get('x-api-key');
+    const expectedApiKey = process.env.API_SECRET_KEY;
+
+    if (apiKey && expectedApiKey && apiKey === expectedApiKey) {
+      // Valid API key provided - allow access without session
+      return NextResponse.next();
+    }
+    // No valid API key - continue to regular auth flow below
+  }
+
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,
