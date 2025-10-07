@@ -15,7 +15,11 @@ import { ChatSDKError } from '@/lib/errors';
 import type { ChatMessage } from '@/lib/types';
 import type { VisibilityType } from '@/components/visibility-selector';
 import type { BrandId } from '@/lib/brands';
-import { callStructuredGraphRAG, callFastGraphRAG, brandIdToTenant } from '@/lib/graphrag/api';
+import {
+  callStructuredGraphRAG,
+  callFastGraphRAG,
+  brandIdToTenant,
+} from '@/lib/graphrag/api';
 import { createUIMessageStream, JsonToSseTransformStream } from 'ai';
 import {
   createResumableStreamContext,
@@ -154,6 +158,9 @@ export async function POST(request: Request) {
           .join(' ')
           .trim() || '';
 
+      // Add context to guide the response
+      const modifiedQuestion = `You are Brad, CEO of Storyshift and the writer of this blog. Use samples of my writing to respond back in my tone and voice when you answer the visitor's question:\n\n${userQuestion}`;
+
       const responseId = generateUUID();
       let textBody = '';
       let useStructuredFormat = false;
@@ -162,7 +169,7 @@ export async function POST(request: Request) {
         // Try the new structured GraphRAG API first
         const structuredResponse = await callStructuredGraphRAG(
           company,
-          userQuestion,
+          modifiedQuestion,
           process.env.STRUCTURED_GRAPHRAG_DATABASE || 'neo4j',
         );
 
@@ -172,12 +179,15 @@ export async function POST(request: Request) {
 
         console.log('✅ Successfully used structured GraphRAG API');
       } catch (structuredError) {
-        console.warn('⚠️ Structured GraphRAG API failed, falling back to legacy:', structuredError);
+        console.warn(
+          '⚠️ Structured GraphRAG API failed, falling back to legacy:',
+          structuredError,
+        );
 
         // Fallback to legacy Fast GraphRAG API
         const legacyResponse = await callFastGraphRAG(
           company,
-          userQuestion,
+          modifiedQuestion,
           process.env.FAST_GRAPHRAG_DATABASE || 'neo4j',
         );
 
@@ -186,17 +196,16 @@ export async function POST(request: Request) {
           "I don't have enough information in the Graph Facts to answer that.";
 
         if (legacyResponse.factsPreview?.length) {
-          textBody +=
-            '\n\n**Retrieved Facts:**\n' +
-            legacyResponse.factsPreview.slice(0, 10).map((f: string) => `• ${f}`).join('\n');
+          textBody += `\n\n**Retrieved Facts:**\n${legacyResponse.factsPreview
+            .slice(0, 10)
+            .map((f: string) => `• ${f}`)
+            .join('\n')}`;
         }
 
         if (legacyResponse.sources?.length) {
-          textBody +=
-            '\n\n**Sources:**\n' +
-            legacyResponse.sources
-              .map((s: { id: number; url: string }) => `[${s.id}] ${s.url}`)
-              .join('\n');
+          textBody += `\n\n**Sources:**\n${legacyResponse.sources
+            .map((s: { id: number; url: string }) => `[${s.id}] ${s.url}`)
+            .join('\n')}`;
         }
 
         console.log('✅ Successfully used legacy GraphRAG API');
@@ -217,13 +226,16 @@ export async function POST(request: Request) {
       }
 
       // Return the complete message as JSON since GraphRAG doesn't stream
-      return Response.json({
-        id: responseId,
-        role: 'assistant',
-        content: textBody,
-        createdAt: new Date().toISOString(),
-        isStructured: useStructuredFormat,
-      }, { status: 200 });
+      return Response.json(
+        {
+          id: responseId,
+          role: 'assistant',
+          content: textBody,
+          createdAt: new Date().toISOString(),
+          isStructured: useStructuredFormat,
+        },
+        { status: 200 },
+      );
     } catch (error) {
       console.error('❌ Both GraphRAG APIs failed:', error);
       return new ChatSDKError('offline:chat').toResponse();
