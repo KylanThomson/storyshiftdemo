@@ -20,6 +20,7 @@ import {
   callFastGraphRAG,
   brandIdToTenant,
 } from '@/lib/graphrag/api';
+import { BRANDS } from '@/lib/brands';
 import { createUIMessageStream, JsonToSseTransformStream } from 'ai';
 import {
   createResumableStreamContext,
@@ -158,8 +159,14 @@ export async function POST(request: Request) {
           .join(' ')
           .trim() || '';
 
-      // Add context to guide the response
-      const modifiedQuestion = `You are Brad, CEO of Storyshift and the writer of this blog. Use samples of my writing to respond back in my tone and voice when you answer the visitor's question:\n\n${userQuestion}`;
+      // Get brand-specific prompt if available
+      const brand = selectedBrandId ? BRANDS[selectedBrandId as BrandId] : null;
+      const brandPrompt = brand?.prompt;
+
+      // Add context to guide the response using brand-specific prompt or default
+      const modifiedQuestion = brandPrompt
+        ? `${brandPrompt}\n\n${userQuestion}`
+        : userQuestion;
 
       const responseId = generateUUID();
       let textBody = '';

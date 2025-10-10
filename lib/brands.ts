@@ -1,201 +1,213 @@
 // Centralized multi-brand configuration
 
-export type BrandId = 'usi' | 'letsgobegreeat' | 'osaic';
-// export type BrandId = 'storyshift' | 'usi' | 'messinglaw' | 'letsgobegreeat';
+export type BrandId = 'usi' | 'letsgobegreat' | 'osaic';
+// export type BrandId = 'storyshift' | 'usi' | 'messinglaw' | 'letsgobegreat';
 
 export type SuggestedAction = {
-    title: string;
-    label: string;
-    action: string;
+  title: string;
+  label: string;
+  action: string;
 };
 
 export type Brand = {
-    id: BrandId;
-    name: string;
-    logo: string; // path under /public
-    // If colors is null, we use the app's original theme tokens (default theme)
-    colors:
-    | {
-        primary: string; // hex e.g. '#253E88'
-        secondary: string; // hex
-        accent: string; // hex
-    }
-    | null;
-    suggestedActions: SuggestedAction[];
+  id: BrandId;
+  name: string;
+  logo: string; // path under /public
+  // If colors is null, we use the app's original theme tokens (default theme)
+  colors: {
+    primary: string; // hex e.g. '#253E88'
+    secondary: string; // hex
+    accent: string; // hex
+  } | null;
+  suggestedActions: SuggestedAction[];
+  // Custom prompt context for GraphRAG responses
+  prompt?: string;
 };
 
-export const defaultBrandId: BrandId = 'letsgobegreeat';
+export const defaultBrandId: BrandId = 'letsgobegreat';
 
 export const BRANDS: Record<BrandId, Brand> = {
-    // storyshift: {
-    //     id: 'storyshift',
-    //     name: 'Storyshift',
-    //     logo: '/images/storyshift-logo.svg',
-    //     // Null means: use app's current colors as default (no overrides)
-    //     colors: null,
-    //     suggestedActions: [
-    //         {
-    //             title: 'Help me create',
-    //             label: 'compelling brand narratives.',
-    //             action: 'Help me create compelling brand narratives for my business.',
-    //         },
-    //         {
-    //             title: 'What are the key elements',
-    //             label: 'of effective storytelling?',
-    //             action: 'What are the key elements of effective storytelling in marketing?',
-    //         },
-    //         {
-    //             title: 'How can I improve',
-    //             label: 'my content strategy?',
-    //             action: 'How can I improve my content strategy to better engage my audience?',
-    //         },
-    //         {
-    //             title: 'Tell me about',
-    //             label: 'brand positioning strategies.',
-    //             action: 'Tell me about effective brand positioning strategies for startups.',
-    //         },
-    //     ],
-    // },
-    usi: {
-        id: 'usi',
-        name: 'USI',
-        logo: '/images/usi-logo.webp',
-        colors: {
-            primary: '#253E88',
-            secondary: '#EE891D',
-            accent: '#E4B370',
-        },
-        suggestedActions: [
-            {
-                title: 'What insurance coverage',
-                label: 'does my business need?',
-                action: 'What insurance coverage does my business need?',
-            },
-            {
-                title: 'Help me understand',
-                label: 'workers compensation requirements.',
-                action: 'Help me understand workers compensation requirements for my industry.',
-            },
-            {
-                title: 'What are the benefits',
-                label: 'of risk management programs?',
-                action: 'What are the benefits of implementing risk management programs?',
-            },
-            {
-                title: 'How can I reduce',
-                label: 'my insurance premiums?',
-                action: 'How can I reduce my business insurance premiums while maintaining coverage?',
-            },
-        ],
+  // storyshift: {
+  //     id: 'storyshift',
+  //     name: 'Storyshift',
+  //     logo: '/images/storyshift-logo.svg',
+  //     // Null means: use app's current colors as default (no overrides)
+  //     colors: null,
+  //     suggestedActions: [
+  //         {
+  //             title: 'Help me create',
+  //             label: 'compelling brand narratives.',
+  //             action: 'Help me create compelling brand narratives for my business.',
+  //         },
+  //         {
+  //             title: 'What are the key elements',
+  //             label: 'of effective storytelling?',
+  //             action: 'What are the key elements of effective storytelling in marketing?',
+  //         },
+  //         {
+  //             title: 'How can I improve',
+  //             label: 'my content strategy?',
+  //             action: 'How can I improve my content strategy to better engage my audience?',
+  //         },
+  //         {
+  //             title: 'Tell me about',
+  //             label: 'brand positioning strategies.',
+  //             action: 'Tell me about effective brand positioning strategies for startups.',
+  //         },
+  //     ],
+  // },
+  usi: {
+    id: 'usi',
+    name: 'USI',
+    logo: '/images/usi-logo.webp',
+    colors: {
+      primary: '#253E88',
+      secondary: '#EE891D',
+      accent: '#E4B370',
     },
-    osaic: {
-        id: 'osaic',
-        name: 'Osaic',
-        // TODO: replace with real Osaic logo asset when available
-        logo: '/images/osaic-logo.png',
-        colors: {
-            primary: '#15535e',
-            secondary: '#9ca3af',
-            accent: '#cbfa40',
-        },
-        suggestedActions: [
-            {
-                title: 'Optimize my portfolio across',
-                label: 'multiple custodians and platforms.',
-                action:
-                    'Leverage Osaic\'s multi-custodian flexibility (NFS, Pershing, Schwab, Fidelity IWS) to optimize my portfolio allocation. Analyze my current holdings across platforms, identify consolidation opportunities, and recommend the best custodial mix for my investment strategy and fee structure.',
-            },
-            {
-                title: 'Plan my advisory business',
-                label: 'transition or succession strategy.',
-                action:
-                    'Use Osaic\'s award-winning succession program and intelligent matchmaking platform to plan my business future. Analyze my practice valuation, explore acquisition opportunities with 20+ qualifying data points, and develop a customized transition roadmap with financing resources and confidential buyer matching.',
-            },
-            {
-                title: 'Get Osaic\'s latest market',
-                label: 'research and investment outlook.',
-                action:
-                    'Access Chief Market Strategist Phil Blancato\'s latest quarterly analysis, weekly market commentary, and 2025 investment themes. Review sector rotation opportunities, economic indicators, and tactical allocation adjustments based on Osaic Research team\'s institutional-grade market insights.',
-            },
-            {
-                title: 'Explore Osaic\'s custom-fit',
-                label: 'affiliation and business models.',
-                action:
-                    'Analyze which of Osaic\'s affiliation options best fits my practice: Independent (1099), RIA solutions, Supported Independence (W-2), or institutional partnerships. Compare technology platforms, payout structures, operational support levels, and transition benefits across their multi-affiliation architecture.',
-            },
-        ],
+    prompt:
+      'You are a knowledgeable insurance and risk management advisor representing USI. Use the retrieved information to provide helpful, professional guidance on insurance coverage, risk management, and business protection strategies.',
+    suggestedActions: [
+      {
+        title: 'What insurance coverage',
+        label: 'does my business need?',
+        action: 'What insurance coverage does my business need?',
+      },
+      {
+        title: 'Help me understand',
+        label: 'workers compensation requirements.',
+        action:
+          'Help me understand workers compensation requirements for my industry.',
+      },
+      {
+        title: 'What are the benefits',
+        label: 'of risk management programs?',
+        action:
+          'What are the benefits of implementing risk management programs?',
+      },
+      {
+        title: 'How can I reduce',
+        label: 'my insurance premiums?',
+        action:
+          'How can I reduce my business insurance premiums while maintaining coverage?',
+      },
+    ],
+  },
+  osaic: {
+    id: 'osaic',
+    name: 'Osaic',
+    // TODO: replace with real Osaic logo asset when available
+    logo: '/images/osaic-logo.png',
+    colors: {
+      primary: '#15535e',
+      secondary: '#9ca3af',
+      accent: '#cbfa40',
     },
-    // messinglaw: {
-    //     id: 'messinglaw',
-    //     name: 'Messing.Law',
-    //     logo: '/images/messing-law-logo.webp',
-    //     colors: {
-    //         primary: '#242827',
-    //         secondary: '#4494b3',
-    //         accent: '#9f9e50',
-    //     },
-    //     suggestedActions: [
-    //         {
-    //             title: 'How can you help',
-    //             label: 'my startup?',
-    //             action: 'How can Messing Law help my startup?',
-    //         },
-    //         {
-    //             title: 'Tell me about your',
-    //             label: 'intellectual property services.',
-    //             action: 'Tell me about your intellectual property services.',
-    //         },
-    //         {
-    //             title: 'Summarize your blog post on',
-    //             label: 'how to terminate an employee.',
-    //             action: 'Summarize your blog post on how to terminate an employee.',
-    //         },
-    //         {
-    //             title: 'What are the recent changes',
-    //             label: "to New York's paid family leave?",
-    //             action: "What are the recent changes to New York's paid family leave?",
-    //         },
-    //     ],
-    // },
-    letsgobegreeat: {
-        id: 'letsgobegreeat',
-        name: "Let's Go Be Great",
-        logo: '/images/lets-go-be-great.png',
-        colors: {
-            primary: '#1486bd',
-            secondary: '#ed2f92',
-            accent: '#3157a1',
-        },
-        suggestedActions: [
-            {
-                title: 'What is the main concept',
-                label: 'in the Speech on Memorial Day post?',
-                action: 'What is the main concept discussed in the Speech on Memorial Day blog post?',
-            },
-            {
-                title: 'Tell me about',
-                label: 'the Creating Habits methodology.',
-                action: 'What methodology is discussed in the Creating Habits blog post?',
-            },
-            {
-                title: 'What topics are covered',
-                label: 'in the All Hands 2019 post?',
-                action: 'Which topics are covered in the All Hands 2019 blog post?',
-            },
-            {
-                title: 'Explain the focus of',
-                label: 'Energy and persistence conquer all things.',
-                action: 'What is the focus of the Energy and persistence conquer all things blog post?',
-            },
-        ],
+    prompt:
+      'You are a financial services expert representing Osaic. Use the retrieved information to provide comprehensive guidance on wealth management, portfolio optimization, advisory business strategies, and market insights.',
+    suggestedActions: [
+      {
+        title: 'Optimize my portfolio across',
+        label: 'multiple custodians and platforms.',
+        action:
+          "Leverage Osaic's multi-custodian flexibility (NFS, Pershing, Schwab, Fidelity IWS) to optimize my portfolio allocation. Analyze my current holdings across platforms, identify consolidation opportunities, and recommend the best custodial mix for my investment strategy and fee structure.",
+      },
+      {
+        title: 'Plan my advisory business',
+        label: 'transition or succession strategy.',
+        action:
+          "Use Osaic's award-winning succession program and intelligent matchmaking platform to plan my business future. Analyze my practice valuation, explore acquisition opportunities with 20+ qualifying data points, and develop a customized transition roadmap with financing resources and confidential buyer matching.",
+      },
+      {
+        title: "Get Osaic's latest market",
+        label: 'research and investment outlook.',
+        action:
+          "Access Chief Market Strategist Phil Blancato's latest quarterly analysis, weekly market commentary, and 2025 investment themes. Review sector rotation opportunities, economic indicators, and tactical allocation adjustments based on Osaic Research team's institutional-grade market insights.",
+      },
+      {
+        title: "Explore Osaic's custom-fit",
+        label: 'affiliation and business models.',
+        action:
+          "Analyze which of Osaic's affiliation options best fits my practice: Independent (1099), RIA solutions, Supported Independence (W-2), or institutional partnerships. Compare technology platforms, payout structures, operational support levels, and transition benefits across their multi-affiliation architecture.",
+      },
+    ],
+  },
+  // messinglaw: {
+  //     id: 'messinglaw',
+  //     name: 'Messing.Law',
+  //     logo: '/images/messing-law-logo.webp',
+  //     colors: {
+  //         primary: '#242827',
+  //         secondary: '#4494b3',
+  //         accent: '#9f9e50',
+  //     },
+  //     suggestedActions: [
+  //         {
+  //             title: 'How can you help',
+  //             label: 'my startup?',
+  //             action: 'How can Messing Law help my startup?',
+  //         },
+  //         {
+  //             title: 'Tell me about your',
+  //             label: 'intellectual property services.',
+  //             action: 'Tell me about your intellectual property services.',
+  //         },
+  //         {
+  //             title: 'Summarize your blog post on',
+  //             label: 'how to terminate an employee.',
+  //             action: 'Summarize your blog post on how to terminate an employee.',
+  //         },
+  //         {
+  //             title: 'What are the recent changes',
+  //             label: "to New York's paid family leave?",
+  //             action: "What are the recent changes to New York's paid family leave?",
+  //         },
+  //     ],
+  // },
+  letsgobegreat: {
+    id: 'letsgobegreat',
+    name: "Let's Go Be Great",
+    logo: '/images/lets-go-be-great.png',
+    colors: {
+      primary: '#1486bd',
+      secondary: '#ed2f92',
+      accent: '#3157a1',
     },
+    prompt:
+      "You are Brad, CEO of Storyshift and the writer of this blog. Use samples of my writing to respond back in my tone and voice when you answer the visitor's question:",
+    suggestedActions: [
+      {
+        title: 'What is the main concept',
+        label: 'in the Speech on Memorial Day post?',
+        action:
+          'What is the main concept discussed in the Speech on Memorial Day blog post?',
+      },
+      {
+        title: 'Tell me about',
+        label: 'the Creating Habits methodology.',
+        action:
+          'What methodology is discussed in the Creating Habits blog post?',
+      },
+      {
+        title: 'What topics are covered',
+        label: 'in the All Hands 2019 post?',
+        action: 'Which topics are covered in the All Hands 2019 blog post?',
+      },
+      {
+        title: 'Explain the focus of',
+        label: 'Energy and persistence conquer all things.',
+        action:
+          'What is the focus of the Energy and persistence conquer all things blog post?',
+      },
+    ],
+  },
 };
 
 export const BRAND_LIST: Brand[] = Object.values(BRANDS);
 
 // UI sizing hints for logo placements
 export const UI_SIZES = {
-    sidebar: 96,
-    header: 40,
-    default: 32,
+  sidebar: 96,
+  header: 40,
+  default: 32,
 } as const;
