@@ -80,6 +80,87 @@ export async function createGuestUser() {
   }
 }
 
+export async function getOrCreateOAuthUser({
+  email,
+  oauthProvider,
+  oauthId,
+  name,
+  appMetadata,
+  userMetadata,
+}: {
+  email: string;
+  oauthProvider: 'okta' | 'auth0';
+  oauthId: string;
+  name?: string;
+  appMetadata?: Record<string, unknown>;
+  userMetadata?: Record<string, unknown>;
+}) {
+  try {
+    // First try to find user by OAuth ID and provider
+    const [existingUser] = await db
+      .select()
+      .from(user)
+      .where(
+        and(eq(user.oauthId, oauthId), eq(user.oauthProvider, oauthProvider)),
+      );
+
+    if (existingUser) {
+      // Update metadata if changed
+      if (appMetadata || userMetadata) {
+        await db
+          .update(user)
+          .set({
+            appMetadata: appMetadata || existingUser.appMetadata,
+            userMetadata: userMetadata || existingUser.userMetadata,
+          })
+          .where(eq(user.id, existingUser.id));
+      }
+      return existingUser;
+    }
+
+    // If not found by OAuth ID, check by email (migration case)
+    const [existingEmailUser] = await db
+      .select()
+      .from(user)
+      .where(eq(user.email, email));
+
+    if (existingEmailUser) {
+      // Update existing user to include OAuth info
+      const [updatedUser] = await db
+        .update(user)
+        .set({
+          oauthProvider,
+          oauthId,
+          appMetadata,
+          userMetadata,
+        })
+        .where(eq(user.id, existingEmailUser.id))
+        .returning();
+      return updatedUser;
+    }
+
+    // Create new OAuth user
+    const [newUser] = await db
+      .insert(user)
+      .values({
+        email,
+        oauthProvider,
+        oauthId,
+        appMetadata,
+        userMetadata,
+        password: null,
+      })
+      .returning();
+
+    return newUser;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get or create OAuth user',
+    );
+  }
+}
+
 export async function saveChat({
   id,
   userId,

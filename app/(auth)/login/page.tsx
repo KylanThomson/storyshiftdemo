@@ -9,7 +9,8 @@ import { AuthForm } from '@/components/auth-form';
 import { SubmitButton } from '@/components/submit-button';
 
 import { login, type LoginActionState } from '../actions';
-import { useSession } from 'next-auth/react';
+import { useSession, signIn } from 'next-auth/react';
+import { Button } from '@/components/ui/button';
 
 export default function Page() {
   const router = useRouter();
@@ -55,11 +56,44 @@ export default function Page() {
         <div className="flex flex-col items-center justify-center gap-2 px-4 text-center sm:px-16">
           <h3 className="text-xl font-semibold dark:text-zinc-50">Sign In</h3>
           <p className="text-sm text-gray-500 dark:text-zinc-400">
-            Use your email and password to sign in
+            Use your username or email and password to sign in
           </p>
         </div>
         <AuthForm action={handleSubmit} defaultEmail={email}>
           <SubmitButton isSuccessful={isSuccessful}>Sign in</SubmitButton>
+
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">
+                Or continue with
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {process.env.NEXT_PUBLIC_AUTH_USE_OKTA === 'true' && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => signIn('okta', { callbackUrl: '/' })}
+              >
+                Sign in with Okta
+              </Button>
+            )}
+            {process.env.NEXT_PUBLIC_AUTH_USE_AUTH0 === 'true' && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => signIn('auth0', { callbackUrl: '/' })}
+              >
+                Sign in with Auth0
+              </Button>
+            )}
+          </div>
+
           <p className="text-center text-sm text-gray-600 mt-4 dark:text-zinc-400">
             {"Don't have an account? "}
             <Link

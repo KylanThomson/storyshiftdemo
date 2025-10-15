@@ -15,9 +15,47 @@ export const user = pgTable('User', {
   id: uuid('id').primaryKey().notNull().defaultRandom(),
   email: varchar('email', { length: 64 }).notNull(),
   password: varchar('password', { length: 64 }),
+  oauthProvider: varchar('oauthProvider', {
+    length: 32,
+    enum: ['credentials', 'okta', 'auth0'],
+  }).default('credentials'),
+  oauthId: varchar('oauthId', { length: 255 }),
+  appMetadata: json('appMetadata'),
+  userMetadata: json('userMetadata'),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
 });
 
 export type User = InferSelectModel<typeof user>;
+
+export const tenant = pgTable('Tenant', {
+  id: uuid('id').primaryKey().notNull().defaultRandom(),
+  name: varchar('name', { length: 255 }).notNull(),
+  slug: varchar('slug', { length: 255 }).notNull().unique(),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+});
+
+export type Tenant = InferSelectModel<typeof tenant>;
+
+export const userTenant = pgTable(
+  'UserTenant',
+  {
+    userId: uuid('userId')
+      .notNull()
+      .references(() => user.id),
+    tenantId: uuid('tenantId')
+      .notNull()
+      .references(() => tenant.id),
+    role: varchar('role', { enum: ['admin', 'member', 'viewer'] })
+      .notNull()
+      .default('member'),
+    createdAt: timestamp('createdAt').notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.tenantId] }),
+  }),
+);
+
+export type UserTenant = InferSelectModel<typeof userTenant>;
 
 export const chat = pgTable('Chat', {
   id: uuid('id').primaryKey().notNull().defaultRandom(),
