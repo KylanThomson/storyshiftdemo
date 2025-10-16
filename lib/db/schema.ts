@@ -33,6 +33,10 @@ export const tenant = pgTable('Tenant', {
   slug: varchar('slug', { length: 255 }).notNull().unique(),
   databaseUrl: text('databaseUrl'),
   databaseUrlUnpooled: text('databaseUrlUnpooled'),
+  neo4jUri: text('neo4jUri'),
+  neo4jUser: text('neo4jUser'),
+  neo4jPassword: text('neo4jPassword'),
+  neo4jDatabase: text('neo4jDatabase'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
 });
 
