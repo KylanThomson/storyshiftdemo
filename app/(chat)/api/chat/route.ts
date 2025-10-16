@@ -107,7 +107,11 @@ export async function POST(request: Request) {
 
     // Skip database operations for API key requests (stateless)
     if (!isApiKeyAuth) {
-      const chat = await getChatById({ id });
+      // Get tenant context from session
+      const tenantSlug = session?.user?.activeTenantSlug;
+      const tenantId = session?.user?.activeTenantId;
+
+      const chat = await getChatById({ id, tenantSlug });
 
       if (!chat) {
         let title = 'New Chat';
@@ -123,14 +127,17 @@ export async function POST(request: Request) {
           userId,
           title,
           visibility: selectedVisibilityType,
+          tenantId,
+          tenantSlug,
         });
       } else {
+        // Verify user owns this chat (user-level isolation)
         if (chat.userId !== userId) {
           return new ChatSDKError('forbidden:chat').toResponse();
         }
       }
 
-      // Persist the user's message
+      // Persist the user's message to tenant database
       await saveMessages({
         messages: [
           {
@@ -142,11 +149,12 @@ export async function POST(request: Request) {
             createdAt: new Date(),
           },
         ],
+        tenantSlug,
       });
 
       // Create a stream id (kept for UI compatibility even though we're returning JSON)
       const streamId = generateUUID();
-      await createStreamId({ streamId, chatId: id });
+      await createStreamId({ streamId, chatId: id, tenantSlug });
     }
 
     // Route chats through Structured GraphRAG API with fallback to legacy
@@ -220,6 +228,8 @@ export async function POST(request: Request) {
 
       // Only save messages for authenticated users, not API key requests
       if (!isApiKeyAuth) {
+        const tenantSlug = session?.user?.activeTenantSlug;
+
         const graphRAGMessage = {
           id: responseId,
           role: 'assistant' as const,
@@ -229,7 +239,7 @@ export async function POST(request: Request) {
           chatId: id,
         };
 
-        await saveMessages({ messages: [graphRAGMessage] });
+        await saveMessages({ messages: [graphRAGMessage], tenantSlug });
       }
 
       // Return the complete message as JSON since GraphRAG doesn't stream
@@ -269,13 +279,14 @@ export async function DELETE(request: Request) {
     return new ChatSDKError('unauthorized:chat').toResponse();
   }
 
-  const chat = await getChatById({ id });
+  const tenantSlug = session.user.activeTenantSlug;
+  const chat = await getChatById({ id, tenantSlug });
 
   if (chat.userId !== session.user.id) {
     return new ChatSDKError('forbidden:chat').toResponse();
   }
 
-  const deletedChat = await deleteChatById({ id });
+  const deletedChat = await deleteChatById({ id, tenantSlug });
 
   return Response.json(deletedChat, { status: 200 });
 }

@@ -1,0 +1,20 @@
+[
+  {
+    "tenantSlug": "usi",
+    "tenantName": "USI",
+    "databaseName": "storyshift-usi",
+    "error": "Vercel API error: 404 - {\"error\":{\"code\":\"not_found\",\"message\":\"Not Found\"}}"
+  },
+  {
+    "tenantSlug": "osaic",
+    "tenantName": "Osaic",
+    "databaseName": "storyshift-osaic",
+    "error": "Vercel API error: 404 - {\"error\":{\"code\":\"not_found\",\"message\":\"Not Found\"}}"
+  },
+  {
+    "tenantSlug": "letsgobegreat",
+    "tenantName": "Let's Go Be Great",
+    "databaseName": "storyshift-letsgobegreat",
+    "error": "Vercel API error: 404 - {\"error\":{\"code\":\"not_found\",\"message\":\"Not Found\"}}"
+  }
+]

@@ -23,11 +23,14 @@ export async function GET(request: NextRequest) {
     return new ChatSDKError('unauthorized:chat').toResponse();
   }
 
+  const tenantSlug = session.user.activeTenantSlug;
+
   const chats = await getChatsByUserId({
     id: session.user.id,
     limit,
     startingAfter,
     endingBefore,
+    tenantSlug,
   });
 
   return Response.json(chats);

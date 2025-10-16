@@ -9,6 +9,7 @@ import {
 } from '@/lib/db/queries';
 import type { VisibilityType } from '@/components/visibility-selector';
 import { myProvider } from '@/lib/ai/providers';
+import { auth } from '@/app/(auth)/auth';
 
 export async function saveChatModelAsCookie(model: string) {
   const cookieStore = await cookies();
@@ -34,6 +35,9 @@ export async function generateTitleFromUserMessage({
 }
 
 export async function deleteTrailingMessages({ id }: { id: string }) {
+  const session = await auth();
+  const tenantSlug = session?.user?.activeTenantSlug;
+
   const [message] = await getMessageById({ id });
 
   await deleteMessagesByChatIdAfterTimestamp({
@@ -49,5 +53,8 @@ export async function updateChatVisibility({
   chatId: string;
   visibility: VisibilityType;
 }) {
-  await updateChatVisiblityById({ chatId, visibility });
+  const session = await auth();
+  const tenantSlug = session?.user?.activeTenantSlug;
+
+  await updateChatVisiblityById({ chatId, visibility, tenantSlug });
 }

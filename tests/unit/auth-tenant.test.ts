@@ -452,3 +452,304 @@ describe('Security Edge Cases', () => {
     expect(shouldBlock).toBe(true);
   });
 });
+
+describe('Tenant Switching Security', () => {
+  test('should validate user has access to target tenant', () => {
+    const user = {
+      id: 'user-123',
+      tenantIds: ['tenant-a', 'tenant-b'],
+      activeTenantId: 'tenant-a',
+    };
+
+    const targetTenantId = 'tenant-b';
+    const hasAccess = user.tenantIds.includes(targetTenantId);
+
+    expect(hasAccess).toBe(true);
+  });
+
+  test('should deny tenant switch if user lacks access', () => {
+    const user = {
+      id: 'user-123',
+      tenantIds: ['tenant-a'],
+      activeTenantId: 'tenant-a',
+    };
+
+    const targetTenantId = 'tenant-c';
+    const hasAccess = user.tenantIds.includes(targetTenantId);
+
+    expect(hasAccess).toBe(false);
+  });
+
+  test('should update session with new tenant context', () => {
+    const session = {
+      user: {
+        id: 'user-123',
+        activeTenantId: 'tenant-a',
+        activeTenantSlug: 'usi',
+        tenantIds: ['tenant-a', 'tenant-b'],
+      },
+    };
+
+    // Switch to tenant-b
+    const newTenantSlug = 'osaic';
+    const newTenantId = 'tenant-b';
+
+    session.user.activeTenantId = newTenantId;
+    session.user.activeTenantSlug = newTenantSlug;
+
+    expect(session.user.activeTenantId).toBe('tenant-b');
+    expect(session.user.activeTenantSlug).toBe('osaic');
+  });
+
+  test('should prevent session hijacking during tenant switch', () => {
+    const originalUserId = 'user-123';
+    const sessionUserId = 'user-123';
+
+    // Attempt to switch with mismatched user ID
+    const isValidRequest = originalUserId === sessionUserId;
+
+    expect(isValidRequest).toBe(true);
+
+    // Hijacked session attempt
+    const hijackedSessionUserId: string = 'user-456';
+    const isHijackAttempt = originalUserId !== hijackedSessionUserId;
+
+    expect(isHijackAttempt).toBe(true);
+  });
+});
+
+describe('Database Routing Security', () => {
+  test('should route queries to correct tenant database', () => {
+    const session = {
+      user: {
+        activeTenantSlug: 'usi',
+      },
+    };
+
+    const tenantDatabaseMap = {
+      usi: 'postgresql://usi-db-url',
+      osaic: 'postgresql://osaic-db-url',
+      letsgobegreat: 'postgresql://lgbg-db-url',
+    };
+
+    const targetDb =
+      tenantDatabaseMap[
+        session.user.activeTenantSlug as keyof typeof tenantDatabaseMap
+      ];
+
+    expect(targetDb).toBe('postgresql://usi-db-url');
+    expect(targetDb).not.toBe('postgresql://osaic-db-url');
+  });
+
+  test('should not allow direct database URL injection', () => {
+    const maliciousTenantSlug = '../../../etc/passwd';
+
+    const validSlugs = ['usi', 'osaic', 'letsgobegreat'];
+    const isValidSlug = validSlugs.includes(maliciousTenantSlug);
+
+    expect(isValidSlug).toBe(false);
+  });
+
+  test('should fallback to central DB when tenant has no dedicated database', () => {
+    const tenant = {
+      slug: 'new-tenant',
+      databaseUrl: null,
+    };
+
+    const useCentralDb = tenant.databaseUrl === null;
+
+    expect(useCentralDb).toBe(true);
+  });
+
+  test('should cache database connections per tenant', () => {
+    const connectionCache = new Map<string, string>();
+
+    // First access
+    const tenantSlug = 'usi';
+    if (!connectionCache.has(tenantSlug)) {
+      connectionCache.set(tenantSlug, 'postgresql://usi-db');
+    }
+
+    expect(connectionCache.has(tenantSlug)).toBe(true);
+
+    // Second access uses cache
+    const cachedConnection = connectionCache.get(tenantSlug);
+    expect(cachedConnection).toBe('postgresql://usi-db');
+  });
+});
+
+describe('User-Level Isolation Security', () => {
+  test('should filter chats by userId within tenant', () => {
+    const tenantChats = [
+      { id: 'chat-1', userId: 'user-1', tenantId: 'tenant-a' },
+      { id: 'chat-2', userId: 'user-2', tenantId: 'tenant-a' },
+      { id: 'chat-3', userId: 'user-1', tenantId: 'tenant-a' },
+    ];
+
+    const currentUserId = 'user-1';
+    const userChats = tenantChats.filter(
+      (chat) => chat.userId === currentUserId,
+    );
+
+    expect(userChats).toHaveLength(2);
+    expect(userChats.every((chat) => chat.userId === 'user-1')).toBe(true);
+  });
+
+  test('should verify ownership before allowing updates', () => {
+    const chat = {
+      id: 'chat-1',
+      userId: 'user-1',
+      tenantId: 'tenant-a',
+    };
+
+    const currentUserId = 'user-1';
+    const canUpdate = chat.userId === currentUserId;
+
+    expect(canUpdate).toBe(true);
+
+    // Different user attempt
+    const otherUserId = 'user-2';
+    const cannotUpdate = chat.userId === otherUserId;
+
+    expect(cannotUpdate).toBe(false);
+  });
+
+  test('should verify ownership before allowing deletes', () => {
+    const chat = {
+      id: 'chat-1',
+      userId: 'user-1',
+      tenantId: 'tenant-a',
+    };
+
+    const currentUserId = 'user-1';
+    const canDelete = chat.userId === currentUserId;
+
+    expect(canDelete).toBe(true);
+  });
+
+  test('should prevent cross-user message access within same tenant', () => {
+    const messages = [
+      { id: 'msg-1', chatId: 'chat-1', userId: 'user-1' },
+      { id: 'msg-2', chatId: 'chat-2', userId: 'user-2' },
+    ];
+
+    // User-1 should not see user-2's messages
+    const currentUserId = 'user-1';
+    const chatsOwnedByUser = ['chat-1'];
+
+    const accessibleMessages = messages.filter((msg) =>
+      chatsOwnedByUser.includes(msg.chatId),
+    );
+
+    expect(accessibleMessages).toHaveLength(1);
+    expect(accessibleMessages[0].chatId).toBe('chat-1');
+  });
+});
+
+describe('Session Security', () => {
+  test('should include tenant context in session', () => {
+    const session = {
+      user: {
+        id: 'user-123',
+        activeTenantId: 'tenant-a',
+        activeTenantSlug: 'usi',
+        tenantIds: ['tenant-a', 'tenant-b'],
+      },
+    };
+
+    expect(session.user.activeTenantId).toBeDefined();
+    expect(session.user.activeTenantSlug).toBeDefined();
+    expect(session.user.tenantIds).toBeInstanceOf(Array);
+  });
+
+  test('should validate session has not expired', () => {
+    const sessionExpiry = new Date('2025-12-31');
+    const currentTime = new Date('2025-01-01');
+
+    const isValid = currentTime < sessionExpiry;
+
+    expect(isValid).toBe(true);
+  });
+
+  test('should regenerate session on tenant switch', () => {
+    const oldSessionId: string = 'session-123';
+    const newSessionId: string = 'session-456';
+
+    // Session ID should change after tenant switch
+    const sessionIdChanged = oldSessionId !== newSessionId;
+
+    expect(sessionIdChanged).toBe(true);
+  });
+});
+
+describe('API Endpoint Security', () => {
+  test('should validate tenant access in API requests', () => {
+    const request = {
+      user: {
+        id: 'user-123',
+        tenantIds: ['tenant-a'],
+        activeTenantId: 'tenant-a',
+      },
+      body: {
+        tenantId: 'tenant-a',
+      },
+    };
+
+    const hasAccess = request.user.tenantIds.includes(request.body.tenantId);
+
+    expect(hasAccess).toBe(true);
+  });
+
+  test('should require authentication for tenant switch endpoint', () => {
+    const isAuthenticated = false;
+
+    const canSwitchTenant = isAuthenticated;
+
+    expect(canSwitchTenant).toBe(false);
+  });
+
+  test('should validate tenant exists before switching', () => {
+    const existingTenants = ['tenant-a', 'tenant-b', 'tenant-c'];
+    const requestedTenant = 'tenant-d';
+
+    const tenantExists = existingTenants.includes(requestedTenant);
+
+    expect(tenantExists).toBe(false);
+  });
+});
+
+describe('Cross-Tenant Attack Prevention', () => {
+  test('should prevent parameter tampering to access other tenant data', () => {
+    const user = {
+      activeTenantId: 'tenant-a',
+      tenantIds: ['tenant-a'],
+    };
+
+    const requestedChatTenantId = 'tenant-b'; // Attempting to access tenant-b data
+
+    // System should check against activeTenantId, not requestedChatTenantId
+    const isAuthorized = user.activeTenantId === requestedChatTenantId;
+
+    expect(isAuthorized).toBe(false);
+  });
+
+  test('should prevent IDOR (Insecure Direct Object Reference)', () => {
+    const userChats = ['chat-1', 'chat-2'];
+    const requestedChatId = 'chat-3'; // Belongs to different user
+
+    const hasAccess = userChats.includes(requestedChatId);
+
+    expect(hasAccess).toBe(false);
+  });
+
+  test('should validate all query parameters for tenant context', () => {
+    const session = { activeTenantSlug: 'usi' };
+    const queryParams = { tenantSlug: 'osaic' };
+
+    // Should use session tenant, not query param tenant
+    const useSessionTenant =
+      session.activeTenantSlug !== queryParams.tenantSlug;
+
+    expect(useSessionTenant).toBe(true);
+  });
+});

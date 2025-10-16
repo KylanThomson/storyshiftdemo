@@ -11,6 +11,7 @@ import { UI_SIZES } from '@/lib/brands';
 import { BrandSelector } from '@/components/brand-selector';
 import { FullGraphSheet } from '@/components/full-graph-sheet';
 import { DocsDropdown } from '@/components/docs-dropdown';
+import { UserProfileMenu } from '@/components/user-profile-menu';
 import { PlusIcon, VercelIcon } from './icons';
 import { useSidebar } from './ui/sidebar';
 import { memo, useEffect, useState } from 'react';
@@ -39,8 +40,10 @@ function PureChatHeader({
   }, []);
 
   // Determine if we should show the logo (mobile) and new chat button (desktop only)
-  const shouldShowLogo = isClient && (!open || (windowWidth && windowWidth < 768));
-  const shouldShowNewChatButton = isClient && !open && windowWidth && windowWidth >= 768;
+  const shouldShowLogo =
+    isClient && (!open || (windowWidth && windowWidth < 768));
+  const shouldShowNewChatButton =
+    isClient && !open && windowWidth && windowWidth >= 768;
 
   return (
     <header className="relative overflow-hidden flex sticky top-0 z-20 glass brand-glow brand-border-primary py-1.5 items-center px-2 md:px-2 gap-1 md:gap-2">
@@ -86,6 +89,7 @@ function PureChatHeader({
         <DocsDropdown className="flex-shrink-0" />
         <BrandSelector className="flex-shrink-0" />
         <FullGraphSheet className="flex-shrink-0" />
+        <UserProfileMenu session={session} />
       </div>
 
       <Button

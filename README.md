@@ -25,6 +25,12 @@
   - Unified API for generating text, structured objects, and tool calls with LLMs
   - Hooks for building dynamic chat and generative user interfaces
   - Supports xAI (default), OpenAI, Fireworks, and other model providers
+- **Multi-Tenant Architecture**
+  - Enterprise-grade tenant isolation with dedicated databases
+  - OAuth authentication (Okta & Auth0)
+  - Two-level security: physical (tenant database) + logical (user filtering)
+  - Seamless tenant switching via brand selector
+  - Connection caching for performance
 - **Knowledge Graph Integration**
   - Fast GraphRAG (Graph Retrieval-Augmented Generation) system
   - Interactive knowledge graph visualization with SVG rendering
@@ -35,9 +41,12 @@
   - Component primitives from [Radix UI](https://radix-ui.com) for accessibility and flexibility
 - Data Persistence
   - [Neon Serverless Postgres](https://vercel.com/marketplace/neon) for saving chat history and user data
+  - Multi-tenant database architecture with dedicated tenant databases
   - [Vercel Blob](https://vercel.com/storage/blob) for efficient file storage
 - [Auth.js](https://authjs.dev)
-  - Simple and secure authentication
+  - OAuth authentication with Okta and Auth0
+  - Session-based tenant context
+  - API key authentication support
 
 ## Model Providers
 
@@ -353,3 +362,342 @@ Example knowledge graph fact format:
 ```
 
 For complete implementation details, configuration options, and troubleshooting guides, see the documentation files linked above.
+
+## Multi-Tenant Architecture
+
+This application implements an enterprise-grade multi-tenant architecture with complete data isolation and secure tenant switching capabilities.
+
+### Overview
+
+The multi-tenant system provides two levels of data isolation:
+
+1. **Physical Isolation (Tenant-Level)**: Each tenant has a dedicated PostgreSQL database on Neon
+2. **Logical Isolation (User-Level)**: Within each tenant database, users only see their own data
+
+### Architecture Components
+
+```
+Central Database (Neon)
+├── User (authentication & profiles)
+├── Tenant (organization info + database URLs)
+└── UserTenant (user-tenant memberships)
+
+Tenant Databases (3x Neon)
+├── USI Database
+│   ├── Chat (conversation history)
+│   ├── Message (chat messages)
+│   ├── Document (artifacts)
+│   ├── Vote (message ratings)
+│   ├── Suggestion (AI suggestions)
+│   └── Stream (streaming metadata)
+├── Osaic Database (same schema)
+└── Let's Go Be Great Database (same schema)
+```
+
+### How It Works
+
+#### 1. User Login & Tenant Context
+
+```typescript
+// On login (OAuth or credentials)
+1. User authenticates → Session created
+2. getUserTenants() loads user's tenant memberships
+3. Session populated with:
+   - activeTenantId: "uuid-of-first-tenant"
+   - activeTenantSlug: "usi"
+   - tenantIds: ["uuid1", "uuid2", ...]
+```
+
+#### 2. Database Routing
+
+```typescript
+// Every database operation
+1. Extract tenantSlug from session
+2. getTenantDb(tenantSlug) → returns tenant-specific connection
+3. Execute query on tenant database
+4. Filter results by userId (user-level isolation)
+```
+
+#### 3. Tenant Switching
+
+```typescript
+// When user clicks brand selector
+1. User selects new brand/tenant
+2. Brand selector calls POST /api/tenant/switch
+3. API validates user has access to tenant
+4. Page refreshes with new tenant context
+5. All subsequent queries use new tenant database
+```
+
+### User Workflow
+
+**Login Flow:**
+
+```
+1. User visits /login
+2. Chooses OAuth (Okta/Auth0) or credentials
+3. System loads user's tenant memberships
+4. Session created with first tenant as active
+5. Redirected to chat with tenant context loaded
+```
+
+**Switching Tenants:**
+
+```
+1. User clicks brand selector in header
+2. Dropdown shows available tenants
+3. User selects different tenant
+4. API validates access & updates context
+5. Page refreshes with new tenant's data
+```
+
+**Creating Chats:**
+
+```
+1. User sends message in chat
+2. System extracts activeTenantSlug from session
+3. saveChat() routes to tenant's database
+4. Chat saved with userId + tenantId
+5. Only that user can access the chat
+```
+
+### Manual Tenant Onboarding
+
+Follow these steps to add a new tenant/organization:
+
+#### Step 1: Create Neon Database
+
+```bash
+# Login to Neon Console: https://console.neon.tech/
+
+1. Click "New Project"
+2. Name: "storyshift-{tenant-slug}" (e.g., "storyshift-newclient")
+3. Region: Choose closest to users
+4. Plan: Free tier or Pro based on needs
+5. Click "Create Project"
+
+6. Copy connection strings:
+   - Pooled connection: postgresql://...pooler.*.neon.tech...
+   - Unpooled connection: postgresql://...*.neon.tech...
+```
+
+#### Step 2: Add Tenant to Database
+
+```bash
+# Run tenant creation script
+npx tsx scripts/create-tenants.ts
+
+# Or manually in central database:
+```
+
+```sql
+-- Insert new tenant
+INSERT INTO "Tenant" (id, name, slug, "databaseUrl", "databaseUrlUnpooled", "createdAt")
+VALUES (
+  gen_random_uuid(),
+  'New Client Name',
+  'newclient',
+  'postgresql://user:pass@host-pooler.neon.tech/dbname?sslmode=require',
+  'postgresql://user:pass@host.neon.tech/dbname?sslmode=require',
+  NOW()
+);
+```
+
+#### Step 3: Run Database Migration
+
+```bash
+# Migrate the new tenant database
+npx tsx scripts/migrate-tenant-databases.ts
+
+# This creates all required tables:
+# - Chat, Message_v2, Document, Vote_v2, Suggestion, Stream
+```
+
+#### Step 4: Add Brand Configuration
+
+Update `lib/brands.ts`:
+
+```typescript
+export const BRANDS = {
+  // ... existing brands
+  newclient: {
+    id: "newclient",
+    name: "New Client",
+    slug: "newclient",
+    logo: "/images/newclient-logo.png",
+    colors: {
+      primary: "#0066cc",
+      secondary: "#004d99",
+      accent: "#0080ff",
+    },
+    prompt: "You are a helpful assistant for New Client...",
+  },
+} as const;
+```
+
+#### Step 5: Assign Users to Tenant
+
+```bash
+# Option A: Run user creation script
+npx tsx scripts/create-demo-user.ts
+
+# Option B: Manual SQL in central database
+```
+
+```sql
+-- Assign existing user to new tenant
+INSERT INTO "UserTenant" (id, "userId", "tenantId", role, "createdAt")
+VALUES (
+  gen_random_uuid(),
+  'user-uuid-here',
+  (SELECT id FROM "Tenant" WHERE slug = 'newclient'),
+  'admin',
+  NOW()
+);
+```
+
+#### Step 6: Test Tenant Access
+
+```bash
+# 1. Login as the user
+# 2. Check browser console for session:
+#    session.user.tenantIds should include new tenant
+# 3. Open brand selector - new tenant should appear
+# 4. Click new tenant - should switch context
+# 5. Create test chat - should save to new tenant DB
+```
+
+### Environment Variables for Tenants
+
+Tenant database URLs are stored in the `Tenant` table in the central database, not in `.env` files. This allows:
+
+- Dynamic tenant addition without code changes
+- Per-tenant database credentials
+- Easy tenant database rotation
+
+**Central Database Only** (`.env.local`):
+
+```bash
+# Central database for auth & tenant management
+POSTGRES_URL=postgresql://central-db-url
+
+# OAuth providers (optional)
+AUTH_USE_OKTA=true
+AUTH_OKTA_ID=client-id
+AUTH_OKTA_SECRET=client-secret
+AUTH_OKTA_ISSUER=https://domain.okta.com
+
+AUTH_USE_AUTH0=true
+AUTH_AUTH0_ID=client-id
+AUTH_AUTH0_SECRET=client-secret
+AUTH_AUTH0_ISSUER=https://domain.auth0.com
+```
+
+### Security Features
+
+**Tenant-Level Security:**
+
+- ✅ Physical database separation
+- ✅ Separate connection pools per tenant
+- ✅ No shared tables between tenants
+- ✅ Independent schema migrations
+
+**User-Level Security:**
+
+- ✅ All queries filter by userId
+- ✅ Ownership verification before updates
+- ✅ Session-based access control
+- ✅ OAuth provider validation
+
+**API Security:**
+
+- ✅ Session token authentication
+- ✅ API key authentication (server-to-server)
+- ✅ Rate limiting per user type
+- ✅ CORS protection
+
+### Connection Management
+
+The system uses an intelligent connection pool manager:
+
+```typescript
+// Cached connections for performance
+const tenantConnections = new Map<string, DrizzleDb>();
+
+// On first access
+if (!tenantConnections.has(tenantSlug)) {
+  const tenant = await getTenantBySlug(tenantSlug);
+  const connection = createConnection(tenant.databaseUrl);
+  tenantConnections.set(tenantSlug, connection);
+}
+
+// Subsequent accesses use cached connection
+return tenantConnections.get(tenantSlug);
+```
+
+### Monitoring & Maintenance
+
+**Database Health:**
+
+```bash
+# Check all tenant databases are accessible
+npx tsx scripts/update-tenant-databases.ts
+
+# Run migrations on all tenants
+npx tsx scripts/migrate-tenant-databases.ts
+```
+
+**User Management:**
+
+```sql
+-- Find all users in a tenant
+SELECT u.email, ut.role
+FROM "UserTenant" ut
+JOIN "User" u ON ut."userId" = u.id
+JOIN "Tenant" t ON ut."tenantId" = t.id
+WHERE t.slug = 'tenant-slug';
+
+-- Find all tenants for a user
+SELECT t.name, t.slug, ut.role
+FROM "UserTenant" ut
+JOIN "Tenant" t ON ut."tenantId" = t.id
+WHERE ut."userId" = 'user-uuid';
+```
+
+### Troubleshooting
+
+**Issue: User can't see new tenant**
+
+```bash
+# Solution: Check UserTenant relationship exists
+SELECT * FROM "UserTenant"
+WHERE "userId" = 'user-uuid' AND "tenantId" = 'tenant-uuid';
+```
+
+**Issue: Database connection fails**
+
+```bash
+# Solution: Verify database URL in Tenant table
+SELECT name, slug, "databaseUrl" FROM "Tenant" WHERE slug = 'tenant-slug';
+
+# Test connection manually
+psql "postgresql://connection-string-here"
+```
+
+**Issue: Chat not saving**
+
+```bash
+# Solution: Check tenant database has tables
+# Connect to tenant DB and verify:
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'public';
+```
+
+### Documentation
+
+For more detailed information:
+
+- **[MULTI_TENANT_DATABASE_SETUP.md](./MULTI_TENANT_DATABASE_SETUP.md)** - Complete database setup guide
+- **[OAUTH_TENANT_SETUP.md](./OAUTH_TENANT_SETUP.md)** - OAuth configuration for tenants
+- **[API_AUTHENTICATION.md](./API_AUTHENTICATION.md)** - Authentication methods
+- **[TENANT_INTEGRATION_STATUS.md](./TENANT_INTEGRATION_STATUS.md)** - Implementation details

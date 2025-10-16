@@ -7,6 +7,7 @@ import {
   createGuestUser,
   getUser,
   getOrCreateOAuthUser,
+  getUserTenants,
 } from '@/lib/db/queries';
 import { authConfig } from './auth.config';
 import { DUMMY_PASSWORD } from '@/lib/constants';
@@ -19,6 +20,9 @@ declare module 'next-auth' {
     user: {
       id: string;
       type: UserType;
+      activeTenantId?: string;
+      activeTenantSlug?: string;
+      tenantIds?: string[];
       appMetadata?: Record<string, unknown>;
       userMetadata?: Record<string, unknown>;
     } & DefaultSession['user'];
@@ -28,6 +32,9 @@ declare module 'next-auth' {
     id?: string;
     email?: string | null;
     type: UserType;
+    activeTenantId?: string;
+    activeTenantSlug?: string;
+    tenantIds?: string[];
     appMetadata?: Record<string, unknown>;
     userMetadata?: Record<string, unknown>;
   }
@@ -190,6 +197,29 @@ export const {
         session.user.type = token.type;
         session.user.appMetadata = token.appMetadata;
         session.user.userMetadata = token.userMetadata;
+
+        // Load user's tenants
+        if (token.type === 'regular') {
+          try {
+            const userTenants = await getUserTenants(token.id);
+
+            if (userTenants.length > 0) {
+              // Prioritize branded tenants with dedicated databases
+              const brandedTenants = ['usi', 'osaic', 'letsgobegreat'];
+              const priorityTenant = userTenants.find((t) =>
+                brandedTenants.includes(t.tenantSlug),
+              );
+
+              // Use priority tenant if found, otherwise first tenant
+              const activeTenant = priorityTenant || userTenants[0];
+              session.user.activeTenantId = activeTenant.tenantId;
+              session.user.activeTenantSlug = activeTenant.tenantSlug;
+              session.user.tenantIds = userTenants.map((t) => t.tenantId);
+            }
+          } catch (error) {
+            console.error('Failed to load user tenants:', error);
+          }
+        }
       }
 
       return session;

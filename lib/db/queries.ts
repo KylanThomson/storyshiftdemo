@@ -27,6 +27,8 @@ import {
   type DBMessage,
   type Chat,
   stream,
+  tenant,
+  userTenant,
 } from './schema';
 import type { ArtifactKind } from '@/components/artifact';
 import { generateUUID } from '../utils';
@@ -60,6 +62,44 @@ export async function createUser(email: string, password: string) {
     return await db.insert(user).values({ email, password: hashedPassword });
   } catch (error) {
     throw new ChatSDKError('bad_request:database', 'Failed to create user');
+  }
+}
+
+export async function updateUser(
+  userId: string,
+  updates: { email?: string; password?: string },
+) {
+  try {
+    return await db
+      .update(user)
+      .set(updates)
+      .where(eq(user.id, userId))
+      .returning();
+  } catch (error) {
+    throw new ChatSDKError('bad_request:database', 'Failed to update user');
+  }
+}
+
+export async function getUserTenants(userId: string) {
+  try {
+    const result = await db
+      .select({
+        tenantId: userTenant.tenantId,
+        role: userTenant.role,
+        tenantName: tenant.name,
+        tenantSlug: tenant.slug,
+        databaseUrl: tenant.databaseUrl,
+      })
+      .from(userTenant)
+      .innerJoin(tenant, eq(userTenant.tenantId, tenant.id))
+      .where(eq(userTenant.userId, userId));
+
+    return result;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get user tenants',
+    );
   }
 }
 
@@ -166,32 +206,54 @@ export async function saveChat({
   userId,
   title,
   visibility,
+  tenantId,
+  tenantSlug,
 }: {
   id: string;
   userId: string;
   title: string;
   visibility: VisibilityType;
+  tenantId?: string;
+  tenantSlug?: string;
 }) {
   try {
-    return await db.insert(chat).values({
+    // Route to tenant database if tenantSlug provided
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database.insert(chat).values({
       id,
       createdAt: new Date(),
       userId,
       title,
       visibility,
+      tenantId,
     });
   } catch (error) {
+    console.error('saveChat error:', error);
+    console.error('Tenant slug:', tenantSlug);
+    console.error('User ID:', userId);
+    console.error('Tenant ID:', tenantId);
     throw new ChatSDKError('bad_request:database', 'Failed to save chat');
   }
 }
 
-export async function deleteChatById({ id }: { id: string }) {
+export async function deleteChatById({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    await db.delete(vote).where(eq(vote.chatId, id));
-    await db.delete(message).where(eq(message.chatId, id));
-    await db.delete(stream).where(eq(stream.chatId, id));
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
 
-    const [chatsDeleted] = await db
+    await database.delete(vote).where(eq(vote.chatId, id));
+    await database.delete(message).where(eq(message.chatId, id));
+    await database.delete(stream).where(eq(stream.chatId, id));
+
+    const [chatsDeleted] = await database
       .delete(chat)
       .where(eq(chat.id, id))
       .returning();
@@ -209,17 +271,24 @@ export async function getChatsByUserId({
   limit,
   startingAfter,
   endingBefore,
+  tenantSlug,
 }: {
   id: string;
   limit: number;
   startingAfter: string | null;
   endingBefore: string | null;
+  tenantSlug?: string;
 }) {
   try {
+    // Route to tenant database if tenantSlug provided
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
     const extendedLimit = limit + 1;
 
+    // Filter by BOTH userId (user-specific) AND tenant is implicit by database routing
     const query = (whereCondition?: SQL<any>) =>
-      db
+      database
         .select()
         .from(chat)
         .where(
@@ -233,7 +302,7 @@ export async function getChatsByUserId({
     let filteredChats: Array<Chat> = [];
 
     if (startingAfter) {
-      const [selectedChat] = await db
+      const [selectedChat] = await database
         .select()
         .from(chat)
         .where(eq(chat.id, startingAfter))
@@ -248,7 +317,7 @@ export async function getChatsByUserId({
 
       filteredChats = await query(gt(chat.createdAt, selectedChat.createdAt));
     } else if (endingBefore) {
-      const [selectedChat] = await db
+      const [selectedChat] = await database
         .select()
         .from(chat)
         .where(eq(chat.id, endingBefore))
@@ -273,6 +342,9 @@ export async function getChatsByUserId({
       hasMore,
     };
   } catch (error) {
+    console.error('getChatsByUserId error:', error);
+    console.error('Tenant slug:', tenantSlug);
+    console.error('User ID:', id);
     throw new ChatSDKError(
       'bad_request:database',
       'Failed to get chats by user id',
@@ -280,9 +352,21 @@ export async function getChatsByUserId({
   }
 }
 
-export async function getChatById({ id }: { id: string }) {
+export async function getChatById({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    const [selectedChat] = await db.select().from(chat).where(eq(chat.id, id));
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    const [selectedChat] = await database
+      .select()
+      .from(chat)
+      .where(eq(chat.id, id));
     return selectedChat;
   } catch (error) {
     throw new ChatSDKError('bad_request:database', 'Failed to get chat by id');
@@ -291,19 +375,33 @@ export async function getChatById({ id }: { id: string }) {
 
 export async function saveMessages({
   messages,
+  tenantSlug,
 }: {
   messages: Array<DBMessage>;
+  tenantSlug?: string;
 }) {
   try {
-    return await db.insert(message).values(messages);
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database.insert(message).values(messages);
   } catch (error) {
     throw new ChatSDKError('bad_request:database', 'Failed to save messages');
   }
 }
 
-export async function getMessagesByChatId({ id }: { id: string }) {
+export async function getMessagesByChatId({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    return await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database
       .select()
       .from(message)
       .where(eq(message.chatId, id))
@@ -320,24 +418,29 @@ export async function voteMessage({
   chatId,
   messageId,
   type,
+  tenantSlug,
 }: {
   chatId: string;
   messageId: string;
   type: 'up' | 'down';
+  tenantSlug?: string;
 }) {
   try {
-    const [existingVote] = await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    const [existingVote] = await database
       .select()
       .from(vote)
       .where(and(eq(vote.messageId, messageId)));
 
     if (existingVote) {
-      return await db
+      return await database
         .update(vote)
         .set({ isUpvoted: type === 'up' })
         .where(and(eq(vote.messageId, messageId), eq(vote.chatId, chatId)));
     }
-    return await db.insert(vote).values({
+    return await database.insert(vote).values({
       chatId,
       messageId,
       isUpvoted: type === 'up',
@@ -347,9 +450,18 @@ export async function voteMessage({
   }
 }
 
-export async function getVotesByChatId({ id }: { id: string }) {
+export async function getVotesByChatId({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    return await db.select().from(vote).where(eq(vote.chatId, id));
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database.select().from(vote).where(eq(vote.chatId, id));
   } catch (error) {
     throw new ChatSDKError(
       'bad_request:database',
@@ -364,15 +476,20 @@ export async function saveDocument({
   kind,
   content,
   userId,
+  tenantSlug,
 }: {
   id: string;
   title: string;
   kind: ArtifactKind;
   content: string;
   userId: string;
+  tenantSlug?: string;
 }) {
   try {
-    return await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database
       .insert(document)
       .values({
         id,
@@ -388,9 +505,18 @@ export async function saveDocument({
   }
 }
 
-export async function getDocumentsById({ id }: { id: string }) {
+export async function getDocumentsById({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    const documents = await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    const documents = await database
       .select()
       .from(document)
       .where(eq(document.id, id))
@@ -405,9 +531,18 @@ export async function getDocumentsById({ id }: { id: string }) {
   }
 }
 
-export async function getDocumentById({ id }: { id: string }) {
+export async function getDocumentById({
+  id,
+  tenantSlug,
+}: {
+  id: string;
+  tenantSlug?: string;
+}) {
   try {
-    const [selectedDocument] = await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    const [selectedDocument] = await database
       .select()
       .from(document)
       .where(eq(document.id, id))
@@ -425,12 +560,17 @@ export async function getDocumentById({ id }: { id: string }) {
 export async function deleteDocumentsByIdAfterTimestamp({
   id,
   timestamp,
+  tenantSlug,
 }: {
   id: string;
   timestamp: Date;
+  tenantSlug?: string;
 }) {
   try {
-    await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    await database
       .delete(suggestion)
       .where(
         and(
@@ -439,7 +579,7 @@ export async function deleteDocumentsByIdAfterTimestamp({
         ),
       );
 
-    return await db
+    return await database
       .delete(document)
       .where(and(eq(document.id, id), gt(document.createdAt, timestamp)))
       .returning();
@@ -453,11 +593,16 @@ export async function deleteDocumentsByIdAfterTimestamp({
 
 export async function saveSuggestions({
   suggestions,
+  tenantSlug,
 }: {
   suggestions: Array<Suggestion>;
+  tenantSlug?: string;
 }) {
   try {
-    return await db.insert(suggestion).values(suggestions);
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database.insert(suggestion).values(suggestions);
   } catch (error) {
     throw new ChatSDKError(
       'bad_request:database',
@@ -468,11 +613,16 @@ export async function saveSuggestions({
 
 export async function getSuggestionsByDocumentId({
   documentId,
+  tenantSlug,
 }: {
   documentId: string;
+  tenantSlug?: string;
 }) {
   try {
-    return await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database
       .select()
       .from(suggestion)
       .where(and(eq(suggestion.documentId, documentId)));
@@ -536,12 +686,20 @@ export async function deleteMessagesByChatIdAfterTimestamp({
 export async function updateChatVisiblityById({
   chatId,
   visibility,
+  tenantSlug,
 }: {
   chatId: string;
   visibility: 'private' | 'public';
+  tenantSlug?: string;
 }) {
   try {
-    return await db.update(chat).set({ visibility }).where(eq(chat.id, chatId));
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    return await database
+      .update(chat)
+      .set({ visibility })
+      .where(eq(chat.id, chatId));
   } catch (error) {
     throw new ChatSDKError(
       'bad_request:database',
@@ -584,12 +742,17 @@ export async function getMessageCountByUserId({
 export async function createStreamId({
   streamId,
   chatId,
+  tenantSlug,
 }: {
   streamId: string;
   chatId: string;
+  tenantSlug?: string;
 }) {
   try {
-    await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    await database
       .insert(stream)
       .values({ id: streamId, chatId, createdAt: new Date() });
   } catch (error) {
@@ -600,9 +763,18 @@ export async function createStreamId({
   }
 }
 
-export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
+export async function getStreamIdsByChatId({
+  chatId,
+  tenantSlug,
+}: {
+  chatId: string;
+  tenantSlug?: string;
+}) {
   try {
-    const streamIds = await db
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = tenantSlug ? await getTenantDb(tenantSlug) : db;
+
+    const streamIds = await database
       .select({ id: stream.id })
       .from(stream)
       .where(eq(stream.chatId, chatId))

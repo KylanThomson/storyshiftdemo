@@ -31,6 +31,8 @@ export const tenant = pgTable('Tenant', {
   id: uuid('id').primaryKey().notNull().defaultRandom(),
   name: varchar('name', { length: 255 }).notNull(),
   slug: varchar('slug', { length: 255 }).notNull().unique(),
+  databaseUrl: text('databaseUrl'),
+  databaseUrlUnpooled: text('databaseUrlUnpooled'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
 });
 
@@ -64,6 +66,7 @@ export const chat = pgTable('Chat', {
   userId: uuid('userId')
     .notNull()
     .references(() => user.id),
+  tenantId: uuid('tenantId').references(() => tenant.id),
   visibility: varchar('visibility', { enum: ['public', 'private'] })
     .notNull()
     .default('private'),
