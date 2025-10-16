@@ -24,11 +24,13 @@ function PureChatHeader({
   selectedVisibilityType,
   isReadonly,
   session,
+  isOrgAdmin,
 }: {
   chatId: string;
   selectedVisibilityType: VisibilityType;
   isReadonly: boolean;
   session: Session;
+  isOrgAdmin?: boolean;
 }) {
   const router = useRouter();
   const { open } = useSidebar();
@@ -89,7 +91,7 @@ function PureChatHeader({
         <DocsDropdown className="flex-shrink-0" />
         <BrandSelector className="flex-shrink-0" />
         <FullGraphSheet className="flex-shrink-0" />
-        <UserProfileMenu session={session} />
+        <UserProfileMenu session={session} isOrgAdmin={isOrgAdmin} />
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] bg-gradient-to-r from-[hsl(var(--primary))] via-[hsl(var(--accent))] to-[hsl(var(--secondary))] opacity-60" />

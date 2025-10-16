@@ -31,6 +31,7 @@ export function Chat({
   isReadonly,
   session,
   autoResume,
+  isOrgAdmin,
 }: {
   id: string;
   initialMessages: ChatMessage[];
@@ -38,6 +39,7 @@ export function Chat({
   isReadonly: boolean;
   session: Session;
   autoResume: boolean;
+  isOrgAdmin?: boolean;
 }) {
   const { visibilityType } = useChatVisibility({
     chatId: id,
@@ -53,7 +55,9 @@ export function Chat({
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [status, setStatus] = useState<ChatStatus>('ready');
-  const [dynamicSuggestedActions, setDynamicSuggestedActions] = useState<Array<{ action: string; description: string }>>([]);
+  const [dynamicSuggestedActions, setDynamicSuggestedActions] = useState<
+    Array<{ action: string; description: string }>
+  >([]);
 
   const sendMessage = async (message: any) => {
     setStatus('submitted');
@@ -65,7 +69,7 @@ export function Chat({
       parts: message.parts || [{ type: 'text', text: message.text || '' }],
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
     setStatus('streaming');
 
     // Add a temporary loading message
@@ -76,7 +80,7 @@ export function Chat({
       parts: [{ type: 'text', text: 'Thinking...' }],
     };
 
-    setMessages(prev => [...prev, loadingMessage]);
+    setMessages((prev) => [...prev, loadingMessage]);
 
     try {
       const response = await fetchWithErrorHandlers('/api/chat', {
@@ -101,16 +105,21 @@ export function Chat({
         try {
           const structuredData = JSON.parse(assistantResponse.content);
           if (structuredData.structured_response?.Suggested_Actions) {
-            setDynamicSuggestedActions(structuredData.structured_response.Suggested_Actions);
+            setDynamicSuggestedActions(
+              structuredData.structured_response.Suggested_Actions,
+            );
           }
         } catch (error) {
-          console.warn('Failed to parse structured response for suggested actions:', error);
+          console.warn(
+            'Failed to parse structured response for suggested actions:',
+            error,
+          );
         }
       }
 
       // Replace loading message with actual response
-      setMessages(prev => {
-        const filtered = prev.filter(msg => msg.id !== loadingMessageId);
+      setMessages((prev) => {
+        const filtered = prev.filter((msg) => msg.id !== loadingMessageId);
         const assistantMessage: ChatMessage = {
           id: assistantResponse.id,
           role: 'assistant',
@@ -124,7 +133,7 @@ export function Chat({
       console.error('Chat error:', error);
 
       // Remove loading message on error
-      setMessages(prev => prev.filter(msg => msg.id !== loadingMessageId));
+      setMessages((prev) => prev.filter((msg) => msg.id !== loadingMessageId));
 
       toast({
         type: 'error',
@@ -141,7 +150,9 @@ export function Chat({
 
   const regenerate = async () => {
     // Re-run the assistant response for the latest user message (used after edits)
-    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
+    const lastUserMessage = [...messages]
+      .reverse()
+      .find((m) => m.role === 'user');
 
     if (!lastUserMessage) return;
 
@@ -244,6 +255,7 @@ export function Chat({
           selectedVisibilityType={initialVisibilityType}
           isReadonly={isReadonly}
           session={session}
+          isOrgAdmin={isOrgAdmin}
         />
 
         <Messages
