@@ -117,8 +117,13 @@ export async function POST(request: Request) {
         let title = 'New Chat';
         try {
           title = await generateTitleFromUserMessage({ message });
+          console.log('✅ Successfully generated title:', title);
         } catch (e) {
           // Fallback title if model/provider is not configured in prod
+          console.error(
+            '❌ Failed to generate title, using "New Chat" as fallback:',
+            e,
+          );
           title = 'New Chat';
         }
 
@@ -130,6 +135,8 @@ export async function POST(request: Request) {
           tenantId,
           tenantSlug,
         });
+
+        console.log('💾 Saved chat with title:', title);
       } else {
         // Verify user owns this chat (user-level isolation)
         if (chat.userId !== userId) {

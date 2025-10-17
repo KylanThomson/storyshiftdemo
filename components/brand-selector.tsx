@@ -17,20 +17,19 @@ import {
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import type { BrandId } from '@/lib/brands';
+import { useSWRConfig } from 'swr';
 
 export function BrandSelector({ className }: { className?: string }) {
   const { brandId, brand, setBrandById } = useBranding();
   const router = useRouter();
+  const { mutate } = useSWRConfig();
 
   const handleBrandChange = useCallback(
     async (newBrandId: string) => {
-      // Update brand in UI
-      setBrandById(newBrandId as BrandId);
-
       // Map brand to tenant slug (they use the same slugs)
       const tenantSlug = newBrandId;
 
-      // Call tenant switch API
+      // Call tenant switch API to update server-side tenant context
       try {
         const response = await fetch('/api/tenant/switch', {
           method: 'POST',
@@ -39,14 +38,14 @@ export function BrandSelector({ className }: { className?: string }) {
         });
 
         if (response.ok) {
-          // Refresh to reload with new tenant context
-          router.refresh();
+          // Update brand cookie and reload page (handled by BrandingProvider)
+          setBrandById(newBrandId as BrandId);
         }
       } catch (error) {
         console.error('Failed to switch tenant:', error);
       }
     },
-    [setBrandById, router],
+    [setBrandById],
   );
 
   const swatches = useMemo(() => {
