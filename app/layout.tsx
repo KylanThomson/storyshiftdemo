@@ -8,6 +8,9 @@ import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { cookies } from 'next/headers';
 import { BRANDS, defaultBrandId, type BrandId } from '@/lib/brands';
+import { db, tenant } from '@/lib/db/queries';
+import { eq } from 'drizzle-orm';
+import { getOrgSettings } from '@/lib/db/queries';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://chat.vercel.ai'),
@@ -59,7 +62,57 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const cookieBrand = cookieStore.get('brandId')?.value;
   const initialBrandId: BrandId =
-    cookieBrand && cookieBrand in BRANDS ? (cookieBrand as BrandId) : defaultBrandId;
+    cookieBrand && cookieBrand in BRANDS
+      ? (cookieBrand as BrandId)
+      : defaultBrandId;
+
+  // Fetch tenant settings from database
+  let tenantSettings = null;
+  let orgSettings: {
+    id: string;
+    customPrompt: string | null;
+    suggestedActions: Array<{
+      title: string;
+      label: string;
+      action: string;
+    }> | null;
+    createdAt: Date;
+    updatedAt: Date;
+  } | null = null;
+  if (cookieBrand) {
+    try {
+      const [tenantData] = await db
+        .select()
+        .from(tenant)
+        .where(eq(tenant.slug, cookieBrand))
+        .limit(1);
+
+      if (tenantData) {
+        tenantSettings = tenantData;
+        // Fetch org settings from tenant database
+        try {
+          const settings = await getOrgSettings({ tenantSlug: cookieBrand });
+          if (settings) {
+            orgSettings = {
+              id: settings.id,
+              customPrompt: settings.customPrompt,
+              suggestedActions: settings.suggestedActions as Array<{
+                title: string;
+                label: string;
+                action: string;
+              }> | null,
+              createdAt: settings.createdAt,
+              updatedAt: settings.updatedAt,
+            };
+          }
+        } catch (error) {
+          console.error('Failed to fetch org settings:', error);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch tenant settings:', error);
+    }
+  }
   return (
     <html
       lang="en"
@@ -84,7 +137,11 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <BrandingProvider initialBrandId={initialBrandId}>
+          <BrandingProvider
+            initialBrandId={initialBrandId}
+            tenantSettings={tenantSettings}
+            orgSettings={orgSettings}
+          >
             <Toaster position="top-center" />
             <SessionProvider>{children}</SessionProvider>
           </BrandingProvider>
