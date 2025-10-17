@@ -133,9 +133,6 @@ export function BrandSelector({ className }: { className?: string }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem inset disabled>
-          Manage brands in code: lib/brands.ts
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

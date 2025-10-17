@@ -29,30 +29,15 @@ export default async function OrgSettingsPage() {
     session.user.activeTenantSlug ||
     adminTenants[0]?.tenantSlug;
 
-  console.log('Current Tenant Slug:', currentTenantSlug);
-  console.log('Brand ID from cookie:', brandIdFromCookie);
-  console.log(
-    'Admin Tenants:',
-    adminTenants.map((t) => ({
-      id: t.tenantId,
-      slug: t.tenantSlug,
-      name: t.tenantName,
-    })),
-  );
-
   // Find admin tenant by slug (which matches the brand selector)
   const currentAdminTenant = adminTenants.find(
     (t) => t.tenantSlug === currentTenantSlug,
   );
 
-  console.log('Current Admin Tenant:', currentAdminTenant);
-
   // Use the current tenant if they're an admin, otherwise default to first admin tenant
   const currentTenantId = currentAdminTenant
     ? currentAdminTenant.tenantId
     : adminTenants[0]?.tenantId || '';
-
-  console.log('Selected Tenant ID:', currentTenantId);
 
   // User can manage any tenant where they have admin role
   // The form will let them select which tenant to manage

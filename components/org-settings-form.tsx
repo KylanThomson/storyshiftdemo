@@ -89,7 +89,7 @@ export function OrgSettingsForm({
           body: JSON.stringify({ tenantSlug: newTenant.tenantSlug }),
         });
       } catch (error) {
-        console.error('Failed to switch tenant:', error);
+        // Silently handle error - page will still reload with new brand
       }
 
       // Refresh current page to apply new brand
