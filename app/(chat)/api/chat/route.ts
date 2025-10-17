@@ -21,6 +21,7 @@ import {
   brandIdToTenant,
 } from '@/lib/graphrag/api';
 import { BRANDS } from '@/lib/brands';
+import { getOrgSettings, getTenantById } from '@/lib/db/queries';
 import { createUIMessageStream, JsonToSseTransformStream } from 'ai';
 import {
   createResumableStreamContext,
@@ -167,9 +168,31 @@ export async function POST(request: Request) {
           .join(' ')
           .trim() || '';
 
-      // Get brand-specific prompt if available
-      const brand = selectedBrandId ? BRANDS[selectedBrandId as BrandId] : null;
-      const brandPrompt = brand?.prompt;
+      // Get brand-specific prompt from database if available, otherwise use hardcoded
+      let brandPrompt: string | undefined;
+
+      if (selectedBrandId) {
+        try {
+          // First try to get from database
+          const tenantData = await getTenantById({
+            id: selectedBrandId as string,
+          });
+          if (tenantData) {
+            const orgSettings = await getOrgSettings({
+              tenantSlug: tenantData.slug,
+            });
+            brandPrompt = orgSettings?.customPrompt || undefined;
+          }
+        } catch (error) {
+          console.error('Failed to fetch org settings for prompt:', error);
+        }
+
+        // Fallback to hardcoded brands if database lookup failed
+        if (!brandPrompt) {
+          const brand = BRANDS[selectedBrandId as BrandId];
+          brandPrompt = brand?.prompt;
+        }
+      }
 
       // Add context to guide the response using brand-specific prompt or default
       const modifiedQuestion = brandPrompt

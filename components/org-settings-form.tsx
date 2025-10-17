@@ -230,7 +230,8 @@ export function OrgSettingsForm({
         description: 'Organization settings updated successfully!',
       });
 
-      router.refresh();
+      // Reload the page to fetch fresh settings from database
+      window.location.reload();
     } catch (error) {
       toast({
         type: 'error',
