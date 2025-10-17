@@ -29,6 +29,7 @@ import {
   stream,
   tenant,
   userTenant,
+  orgSettings,
 } from './schema';
 import type { ArtifactKind } from '@/components/artifact';
 import { generateUUID } from '../utils';
@@ -43,6 +44,9 @@ import { ChatSDKError } from '../errors';
 // biome-ignore lint: Forbidden non-null assertion.
 const client = postgres(process.env.POSTGRES_URL!);
 const db = drizzle(client);
+
+// Export db for use in other modules
+export { db, tenant };
 
 export async function getUser(email: string): Promise<Array<User>> {
   try {
@@ -786,6 +790,138 @@ export async function getStreamIdsByChatId({
     throw new ChatSDKError(
       'bad_request:database',
       'Failed to get stream ids by chat id',
+    );
+  }
+}
+
+export async function getUserRoleForTenant({
+  userId,
+  tenantId,
+}: {
+  userId: string;
+  tenantId: string;
+}) {
+  try {
+    const [result] = await db
+      .select({ role: userTenant.role })
+      .from(userTenant)
+      .where(
+        and(eq(userTenant.userId, userId), eq(userTenant.tenantId, tenantId)),
+      );
+
+    return result?.role || null;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get user role for tenant',
+    );
+  }
+}
+
+export async function getTenantById({ id }: { id: string }) {
+  try {
+    const [selectedTenant] = await db
+      .select()
+      .from(tenant)
+      .where(eq(tenant.id, id));
+    return selectedTenant;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get tenant by id',
+    );
+  }
+}
+
+export async function updateTenantSettings({
+  tenantId,
+  settings,
+}: {
+  tenantId: string;
+  settings: {
+    name?: string;
+    logoData?: string;
+    logoMimeType?: string;
+    brandPrimaryColor?: string;
+    brandSecondaryColor?: string;
+    brandAccentColor?: string;
+    customPrompt?: string;
+  };
+}) {
+  try {
+    const [updatedTenant] = await db
+      .update(tenant)
+      .set(settings)
+      .where(eq(tenant.id, tenantId))
+      .returning();
+    return updatedTenant;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to update tenant settings',
+    );
+  }
+}
+
+export async function getOrgSettings({ tenantSlug }: { tenantSlug: string }) {
+  try {
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = await getTenantDb(tenantSlug);
+
+    const [settings] = await database.select().from(orgSettings).limit(1);
+    return settings || null;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get org settings',
+    );
+  }
+}
+
+export async function updateOrgSettings({
+  tenantSlug,
+  settings,
+}: {
+  tenantSlug: string;
+  settings: {
+    customPrompt?: string;
+    suggestedActions?: Array<{
+      title: string;
+      label: string;
+      action: string;
+    }>;
+  };
+}) {
+  try {
+    const { getTenantDb } = await import('./tenant-connection');
+    const database = await getTenantDb(tenantSlug);
+
+    // Check if a record exists
+    const [existing] = await database.select().from(orgSettings).limit(1);
+
+    if (existing) {
+      // Update existing record
+      const [updated] = await database
+        .update(orgSettings)
+        .set({
+          ...settings,
+          updatedAt: new Date(),
+        })
+        .where(eq(orgSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Insert new record
+      const [inserted] = await database
+        .insert(orgSettings)
+        .values(settings)
+        .returning();
+      return inserted;
+    }
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to update org settings',
     );
   }
 }

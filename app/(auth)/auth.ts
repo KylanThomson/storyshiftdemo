@@ -204,17 +204,36 @@ export const {
             const userTenants = await getUserTenants(token.id);
 
             if (userTenants.length > 0) {
-              // Prioritize branded tenants with dedicated databases
-              const brandedTenants = ['usi', 'osaic', 'letsgobegreat'];
-              const priorityTenant = userTenants.find((t) =>
-                brandedTenants.includes(t.tenantSlug),
-              );
+              // Check for tenant cookie first (set by tenant switch API)
+              const { cookies } = await import('next/headers');
+              const cookieStore = await cookies();
+              const currentTenantCookie = cookieStore.get('currentTenantSlug');
 
-              // Use priority tenant if found, otherwise first tenant
-              const activeTenant = priorityTenant || userTenants[0];
-              session.user.activeTenantId = activeTenant.tenantId;
-              session.user.activeTenantSlug = activeTenant.tenantSlug;
-              session.user.tenantIds = userTenants.map((t) => t.tenantId);
+              let activeTenant: (typeof userTenants)[0] | undefined;
+
+              if (currentTenantCookie?.value) {
+                // Use tenant from cookie if it exists and user has access
+                activeTenant = userTenants.find(
+                  (t) => t.tenantSlug === currentTenantCookie.value,
+                );
+              }
+
+              if (!activeTenant) {
+                // Fallback: Prioritize branded tenants with dedicated databases
+                const brandedTenants = ['usi', 'osaic', 'letsgobegreat'];
+                const priorityTenant = userTenants.find((t) =>
+                  brandedTenants.includes(t.tenantSlug),
+                );
+
+                // Use priority tenant if found, otherwise first tenant
+                activeTenant = priorityTenant || userTenants[0];
+              }
+
+              if (activeTenant) {
+                session.user.activeTenantId = activeTenant.tenantId;
+                session.user.activeTenantSlug = activeTenant.tenantSlug;
+                session.user.tenantIds = userTenants.map((t) => t.tenantId);
+              }
             }
           } catch (error) {
             console.error('Failed to load user tenants:', error);

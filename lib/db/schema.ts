@@ -37,6 +37,12 @@ export const tenant = pgTable('Tenant', {
   neo4jUser: text('neo4jUser'),
   neo4jPassword: text('neo4jPassword'),
   neo4jDatabase: text('neo4jDatabase'),
+  logoData: text('logoData'),
+  logoMimeType: varchar('logoMimeType', { length: 50 }),
+  brandPrimaryColor: varchar('brandPrimaryColor', { length: 7 }),
+  brandSecondaryColor: varchar('brandSecondaryColor', { length: 7 }),
+  brandAccentColor: varchar('brandAccentColor', { length: 7 }),
+  customPrompt: text('customPrompt'),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
 });
 
@@ -213,3 +219,14 @@ export const stream = pgTable(
 );
 
 export type Stream = InferSelectModel<typeof stream>;
+
+// Tenant-specific organization settings (stored in individual tenant databases)
+export const orgSettings = pgTable('OrgSettings', {
+  id: uuid('id').primaryKey().notNull().defaultRandom(),
+  customPrompt: text('customPrompt'),
+  suggestedActions: json('suggestedActions'),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+});
+
+export type OrgSettings = InferSelectModel<typeof orgSettings>;

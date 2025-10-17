@@ -1,21 +1,25 @@
 'use client';
 
-import Link from 'next/link';
-import { User, Settings, LogOut } from 'lucide-react';
-import { signOut } from 'next-auth/react';
+import { User } from 'lucide-react';
 import type { Session } from 'next-auth';
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { UserMenuItems } from '@/components/user-menu-items';
 
-export function UserProfileMenu({ session }: { session: Session }) {
+export function UserProfileMenu({
+  session,
+  isOrgAdmin,
+}: {
+  session: Session;
+  isOrgAdmin?: boolean;
+}) {
   const userEmail = session.user?.email || 'User';
   const displayName = userEmail.includes('@')
     ? userEmail.split('@')[0]
@@ -44,22 +48,7 @@ export function UserProfileMenu({ session }: { session: Session }) {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/settings" className="cursor-pointer">
-            <Settings className="mr-2 h-4 w-4" />
-            <span>Settings</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="cursor-pointer text-red-600 focus:text-red-600"
-          onClick={() => {
-            signOut({ callbackUrl: '/login' });
-          }}
-        >
-          <LogOut className="mr-2 h-4 w-4" />
-          <span>Log out</span>
-        </DropdownMenuItem>
+        <UserMenuItems isOrgAdmin={isOrgAdmin} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

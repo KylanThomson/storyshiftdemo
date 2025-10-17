@@ -23,6 +23,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     redirect('/api/auth/guest');
   }
 
+  // Check if user is admin of ANY tenant
+  let isOrgAdmin = false;
+  if (session?.user?.id) {
+    const { getUserTenants } = await import('@/lib/db/queries');
+    const userTenants = await getUserTenants(session.user.id);
+    isOrgAdmin = userTenants.some((ut) => ut.role === 'admin');
+  }
+
   if (chat.visibility === 'private') {
     if (!session.user) {
       return notFound();
@@ -52,6 +60,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           isReadonly={session?.user?.id !== chat.userId}
           session={session}
           autoResume={true}
+          isOrgAdmin={isOrgAdmin}
         />
         <DataStreamHandler />
       </>
@@ -67,6 +76,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         isReadonly={session?.user?.id !== chat.userId}
         session={session}
         autoResume={true}
+        isOrgAdmin={isOrgAdmin}
       />
       <DataStreamHandler />
     </>
