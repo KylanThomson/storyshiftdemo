@@ -43,10 +43,27 @@ export const tenant = pgTable('Tenant', {
   brandSecondaryColor: varchar('brandSecondaryColor', { length: 7 }),
   brandAccentColor: varchar('brandAccentColor', { length: 7 }),
   customPrompt: text('customPrompt'),
+  isTeamPlan: boolean('isTeamPlan').default(false),
+  isEnterprisePlan: boolean('isEnterprisePlan').default(false),
+  maxSeats: varchar('maxSeats', { length: 10 }),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
 });
 
 export type Tenant = InferSelectModel<typeof tenant>;
+
+export const pendingInvite = pgTable('PendingInvite', {
+  id: uuid('id').primaryKey().notNull().defaultRandom(),
+  tenantId: uuid('tenantId')
+    .notNull()
+    .references(() => tenant.id, { onDelete: 'cascade' }),
+  email: varchar('email', { length: 255 }).notNull(),
+  invitedBy: uuid('invitedBy')
+    .notNull()
+    .references(() => user.id),
+  invitedAt: timestamp('invitedAt').notNull().defaultNow(),
+});
+
+export type PendingInvite = InferSelectModel<typeof pendingInvite>;
 
 export const userTenant = pgTable(
   'UserTenant',

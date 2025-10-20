@@ -24,6 +24,7 @@ import {
 import { toast } from '@/components/toast';
 import type { Tenant } from '@/lib/db/schema';
 import Image from 'next/image';
+import { TeamManagementCard } from '@/components/team-management-card';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_IMAGE_TYPES = [
@@ -555,6 +556,11 @@ export function OrgSettingsForm({
               )}
             </CardContent>
           </Card>
+
+          <TeamManagementCard
+            tenantId={selectedTenantId}
+            currentUserId={userId}
+          />
 
           <div className="flex justify-end gap-4">
             <Button
