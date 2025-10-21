@@ -1,6 +1,6 @@
 // Centralized multi-brand configuration
 
-export type BrandId = 'usi' | 'letsgobegreat' | 'osaic';
+export type BrandId = 'usi' | 'letsgobegreat' | 'osaic' | 'asnt';
 // export type BrandId = 'storyshift' | 'usi' | 'messinglaw' | 'letsgobegreat';
 
 export type SuggestedAction = {
@@ -198,6 +198,44 @@ export const BRANDS: Record<BrandId, Brand> = {
         label: 'Energy and persistence conquer all things.',
         action:
           'What is the focus of the Energy and persistence conquer all things blog post?',
+      },
+    ],
+  },
+  asnt: {
+    id: 'asnt',
+    name: 'ASNT',
+    logo: '/images/asnt-logo.png',
+    colors: {
+      primary: '#0054a5',
+      secondary: '#006672',
+      accent: '#bf5434',
+    },
+    prompt:
+      'You are an expert NDT (Nondestructive Testing) advisor representing ASNT (The American Society for Nondestructive Testing). Use the retrieved information to provide authoritative guidance on NDT certification, training programs, industry standards, testing methods, career development, and professional resources in the nondestructive testing field.',
+    suggestedActions: [
+      {
+        title: 'What certification programs',
+        label: 'does ASNT offer for NDT professionals?',
+        action:
+          'What certification programs does ASNT offer for NDT professionals?',
+      },
+      {
+        title: 'Explain the differences',
+        label: 'between NDT methods (UT, RT, MT, PT).',
+        action:
+          'Explain the differences between nondestructive testing methods like ultrasonic, radiographic, magnetic particle, and liquid penetrant testing.',
+      },
+      {
+        title: 'How can I advance',
+        label: 'my NDT career with ASNT?',
+        action:
+          'How can I advance my NDT career with ASNT training, certification, and membership benefits?',
+      },
+      {
+        title: 'What are the latest',
+        label: 'standards and best practices in NDT?',
+        action:
+          'What are the latest ASNT standards and best practices for nondestructive testing and evaluation?',
       },
     ],
   },

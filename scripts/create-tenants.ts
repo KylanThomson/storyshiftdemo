@@ -21,9 +21,30 @@ async function createTenants() {
 
     // Tenants are the brands from lib/brands.ts
     const tenantsToCreate = [
-      { name: 'USI', slug: 'usi' },
-      { name: 'Osaic', slug: 'osaic' },
-      { name: "Let's Go Be Great", slug: 'letsgobegreat' },
+      {
+        name: 'USI',
+        slug: 'usi',
+        databaseUrl: process.env.USI_DATABASE_URL,
+        databaseUrlUnpooled: process.env.USI_DATABASE_URL_UNPOOLED,
+      },
+      {
+        name: 'Osaic',
+        slug: 'osaic',
+        databaseUrl: process.env.OSAIC_DATABASE_URL,
+        databaseUrlUnpooled: process.env.OSAIC_DATABASE_URL_UNPOOLED,
+      },
+      {
+        name: "Let's Go Be Great",
+        slug: 'letsgobegreat',
+        databaseUrl: process.env.LETSGOBEGREAT_DATABASE_URL,
+        databaseUrlUnpooled: process.env.LETSGOBEGREAT_DATABASE_URL_UNPOOLED,
+      },
+      {
+        name: 'ASNT',
+        slug: 'asnt',
+        databaseUrl: process.env.ASNT_DATABASE_URL,
+        databaseUrlUnpooled: process.env.ASNT_DATABASE_URL_UNPOOLED,
+      },
     ];
 
     for (const tenantData of tenantsToCreate) {
@@ -35,12 +56,26 @@ async function createTenants() {
 
       if (existing) {
         console.log(`ℹ️  Tenant "${tenantData.name}" already exists`);
+
+        // Update database URLs if they've changed
+        if (tenantData.databaseUrl && tenantData.databaseUrlUnpooled) {
+          await db
+            .update(tenant)
+            .set({
+              databaseUrl: tenantData.databaseUrl,
+              databaseUrlUnpooled: tenantData.databaseUrlUnpooled,
+            })
+            .where(eq(tenant.slug, tenantData.slug));
+          console.log(`   ✅ Updated database URLs for ${tenantData.name}`);
+        }
       } else {
         const [newTenant] = await db
           .insert(tenant)
           .values({
             name: tenantData.name,
             slug: tenantData.slug,
+            databaseUrl: tenantData.databaseUrl,
+            databaseUrlUnpooled: tenantData.databaseUrlUnpooled,
           })
           .returning();
 
