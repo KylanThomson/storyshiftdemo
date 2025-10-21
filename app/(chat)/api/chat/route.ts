@@ -173,15 +173,17 @@ export async function POST(request: Request) {
 
       if (selectedBrandId) {
         try {
-          // First try to get from database
-          const tenantData = await getTenantById({
-            id: selectedBrandId as string,
-          });
-          if (tenantData) {
-            const orgSettings = await getOrgSettings({
-              tenantSlug: tenantData.slug,
+          // Use the active tenant ID from session, not the brand ID
+          if (session?.user?.activeTenantId) {
+            const tenantData = await getTenantById({
+              id: session.user.activeTenantId,
             });
-            brandPrompt = orgSettings?.customPrompt || undefined;
+            if (tenantData) {
+              const orgSettings = await getOrgSettings({
+                tenantSlug: tenantData.slug,
+              });
+              brandPrompt = orgSettings?.customPrompt || undefined;
+            }
           }
         } catch (error) {
           console.error('Failed to fetch org settings for prompt:', error);
@@ -194,21 +196,19 @@ export async function POST(request: Request) {
         }
       }
 
-      // Add context to guide the response using brand-specific prompt or default
-      const modifiedQuestion = brandPrompt
-        ? `${brandPrompt}\n\n${userQuestion}`
-        : userQuestion;
-
       const responseId = generateUUID();
       let textBody = '';
       let useStructuredFormat = false;
 
       try {
         // Try the new structured GraphRAG API first
+        // NOTE: Pass the clean user question for search
+        // Also pass the brand prompt separately for LLM system instructions
         const structuredResponse = await callStructuredGraphRAG(
           company,
-          modifiedQuestion,
+          userQuestion,
           process.env.STRUCTURED_GRAPHRAG_DATABASE || 'neo4j',
+          brandPrompt, // Pass brand prompt for LLM to use in response formatting
         );
 
         // Format the structured response as JSON for the frontend to parse
@@ -225,7 +225,7 @@ export async function POST(request: Request) {
         // Fallback to legacy Fast GraphRAG API
         const legacyResponse = await callFastGraphRAG(
           company,
-          modifiedQuestion,
+          userQuestion,
           process.env.FAST_GRAPHRAG_DATABASE || 'neo4j',
         );
 

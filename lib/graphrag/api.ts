@@ -55,6 +55,8 @@ export function brandIdToTenant(id?: BrandId): string {
       return 'usi';
     case 'osaic':
       return 'osaic';
+    case 'asnt':
+      return 'asnt';
     default:
       return 'lets_go_be_great';
   }
@@ -62,13 +64,14 @@ export function brandIdToTenant(id?: BrandId): string {
 
 /**
  * Call the Structured GraphRAG Cloud Function API.
- * Sends: { company, question, database? }
+ * Sends: { company, question, database?, brandPrompt? }
  * Receives: { tenant, question, structured_response, sources, factsPreview, diagnostics? }
  */
 export async function callStructuredGraphRAG(
   company: string,
   question: string,
   database?: string,
+  brandPrompt?: string,
   timeoutMs = 30000,
 ): Promise<StructuredGraphRAGResponse> {
   const url = getApiUrl();
@@ -84,6 +87,7 @@ export async function callStructuredGraphRAG(
         question,
         database:
           database || process.env.STRUCTURED_GRAPHRAG_DATABASE || 'neo4j',
+        brandPrompt, // Pass brand prompt to Cloud Function for LLM system instructions
       }),
       signal: controller.signal,
     });

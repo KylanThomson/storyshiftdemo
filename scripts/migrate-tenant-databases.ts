@@ -58,6 +58,11 @@ async function migrateTenantDatabases() {
       slug: 'letsgobegreat',
       url: process.env.LETSGOBEGREAT_DATABASE_URL_UNPOOLED,
     },
+    {
+      name: 'ASNT',
+      slug: 'asnt',
+      url: process.env.ASNT_DATABASE_URL_UNPOOLED,
+    },
   ];
 
   const results = {
