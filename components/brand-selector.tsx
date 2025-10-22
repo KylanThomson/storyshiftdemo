@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import type { BrandId } from '@/lib/brands';
 import { useSWRConfig } from 'swr';
 import useSWR from 'swr';
 
@@ -74,7 +73,7 @@ export function BrandSelector({ className }: { className?: string }) {
 
         if (response.ok) {
           // Update brand cookie and reload page (handled by BrandingProvider)
-          setBrandById(newBrandId as BrandId);
+          setBrandById(newBrandId);
         }
       } catch (error) {
         console.error('Failed to switch tenant:', error);
