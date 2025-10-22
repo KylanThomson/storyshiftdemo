@@ -2,7 +2,7 @@
 
 import React, { useMemo, useCallback } from 'react';
 import { useBranding } from '@/components/branding-provider';
-import { BRAND_LIST } from '@/lib/brands';
+import { getAllBrands } from '@/lib/db/brand-utils';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -27,18 +27,37 @@ export function BrandSelector({ className }: { className?: string }) {
   const router = useRouter();
   const { mutate } = useSWRConfig();
 
-  // Fetch user's accessible tenants
-  const { data: tenantsData } = useSWR('/api/user/tenants', fetcher);
+  // Fetch user's accessible tenants AND brands (using tenant data as brands)
+  const { data: tenantsData, isLoading } = useSWR('/api/user/tenants', fetcher);
   const userTenantSlugs = useMemo(() => {
     if (!tenantsData?.tenants) return new Set<string>();
     return new Set(tenantsData.tenants.map((t: any) => t.slug));
   }, [tenantsData]);
 
+  // Convert tenant data to brand format
+  const brands = useMemo(() => {
+    if (!tenantsData?.tenants) return [];
+    return tenantsData.tenants.map((tenant: any) => ({
+      id: tenant.slug,
+      name: tenant.name,
+      logo: tenant.logoData || '/images/storyshift-logo.svg',
+      colors: tenant.brandPrimaryColor
+        ? {
+            primary: tenant.brandPrimaryColor,
+            secondary: tenant.brandSecondaryColor,
+            accent: tenant.brandAccentColor,
+          }
+        : null,
+      suggestedActions: [],
+      prompt: null,
+    }));
+  }, [tenantsData]);
+
   // Filter brands to only show those the user has access to
   const accessibleBrands = useMemo(() => {
-    if (userTenantSlugs.size === 0) return BRAND_LIST; // Show all if not loaded yet
-    return BRAND_LIST.filter((b) => userTenantSlugs.has(b.id));
-  }, [userTenantSlugs]);
+    if (userTenantSlugs.size === 0) return brands; // Show all if not loaded yet
+    return brands.filter((b) => userTenantSlugs.has(b.id));
+  }, [userTenantSlugs, brands]);
 
   const handleBrandChange = useCallback(
     async (newBrandId: string) => {
@@ -111,7 +130,7 @@ export function BrandSelector({ className }: { className?: string }) {
           value={brandId}
           onValueChange={handleBrandChange}
         >
-          {accessibleBrands.map((b) => (
+          {accessibleBrands.map((b: any) => (
             <DropdownMenuRadioItem key={b.id} value={b.id}>
               <div className="flex w-full items-center justify-between gap-3">
                 <div className="flex items-center gap-2">

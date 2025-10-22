@@ -93,6 +93,10 @@ export async function getUserTenants(userId: string) {
         tenantName: tenant.name,
         tenantSlug: tenant.slug,
         databaseUrl: tenant.databaseUrl,
+        logoData: tenant.logoData,
+        brandPrimaryColor: tenant.brandPrimaryColor,
+        brandSecondaryColor: tenant.brandSecondaryColor,
+        brandAccentColor: tenant.brandAccentColor,
       })
       .from(userTenant)
       .innerJoin(tenant, eq(userTenant.tenantId, tenant.id))
