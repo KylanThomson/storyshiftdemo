@@ -21,6 +21,19 @@ import useSWR from 'swr';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
+type Brand = {
+  id: string;
+  name: string;
+  logo: string;
+  colors?: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  suggestedActions: [];
+  prompt: null;
+};
+
 export function BrandSelector({ className }: { className?: string }) {
   const { brandId, brand, setBrandById } = useBranding();
   const router = useRouter();
@@ -34,7 +47,7 @@ export function BrandSelector({ className }: { className?: string }) {
   }, [tenantsData]);
 
   // Convert tenant data to brand format
-  const brands = useMemo(() => {
+  const brands: Brand[] = useMemo(() => {
     if (!tenantsData?.tenants) return [];
     return tenantsData.tenants.map((tenant: any) => ({
       id: tenant.slug,
@@ -46,7 +59,7 @@ export function BrandSelector({ className }: { className?: string }) {
             secondary: tenant.brandSecondaryColor,
             accent: tenant.brandAccentColor,
           }
-        : null,
+        : undefined,
       suggestedActions: [],
       prompt: null,
     }));
