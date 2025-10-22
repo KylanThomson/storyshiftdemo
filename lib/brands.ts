@@ -1,6 +1,6 @@
 // Centralized multi-brand configuration
 
-export type BrandId = 'usi' | 'letsgobegreat' | 'osaic' | 'asnt';
+export type BrandId = 'usi' | 'letsgobegreat' | 'osaic' | 'asnt' | 'whereoware';
 // export type BrandId = 'storyshift' | 'usi' | 'messinglaw' | 'letsgobegreat';
 
 export type SuggestedAction = {
@@ -236,6 +236,44 @@ export const BRANDS: Record<BrandId, Brand> = {
         label: 'standards and best practices in NDT?',
         action:
           'What are the latest ASNT standards and best practices for nondestructive testing and evaluation?',
+      },
+    ],
+  },
+  whereoware: {
+    id: 'whereoware',
+    name: 'Whereoware',
+    logo: '/images/whereoware-logo.svg',
+    colors: {
+      primary: '#34bddd',
+      secondary: '#092f4e',
+      accent: '#dc137d',
+    },
+    prompt:
+      "You are a digital experience consultant representing Whereoware, the outcomes-driven digital consultancy. Use the retrieved information to provide expert guidance on digital strategy, marketing activation, UX design, digital platforms, and data analytics. Focus on delivering actionable insights that drive growth, satisfaction, loyalty, and revenue. Ground your responses in Whereoware's proven approach: outcome-focused strategies, composable solutions, and data-driven execution.",
+    suggestedActions: [
+      {
+        title: 'How can digital transformation',
+        label: 'drive measurable business growth?',
+        action:
+          'How can digital transformation drive measurable business growth and customer satisfaction?',
+      },
+      {
+        title: 'What makes an effective',
+        label: 'omni-channel customer experience?',
+        action:
+          'What makes an effective omni-channel customer experience strategy that increases engagement and loyalty?',
+      },
+      {
+        title: 'How do I optimize',
+        label: 'my digital platform for conversions?',
+        action:
+          'How do I optimize my digital platform and content strategy for higher conversion rates and revenue?',
+      },
+      {
+        title: 'What are best practices',
+        label: 'for data-driven personalization?',
+        action:
+          'What are best practices for implementing data-driven personalization and marketing automation?',
       },
     ],
   },

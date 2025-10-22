@@ -88,7 +88,14 @@ async function setOrgAdmins() {
     });
     console.log('');
 
-    const requestedSlugs = ['usi', 'storyshift', 'letsgobegreat', 'osaic'];
+    const requestedSlugs = [
+      'usi',
+      'storyshift',
+      'letsgobegreat',
+      'osaic',
+      'asnt',
+      'whereoware',
+    ];
     const tenants = allTenants.filter((t) =>
       requestedSlugs.includes(t.slug.toLowerCase()),
     );
