@@ -45,6 +45,12 @@ async function createTenants() {
         databaseUrl: process.env.ASNT_DATABASE_URL,
         databaseUrlUnpooled: process.env.ASNT_DATABASE_URL_UNPOOLED,
       },
+      {
+        name: 'Whereoware',
+        slug: 'whereoware',
+        databaseUrl: process.env.WHEREOWARE_DATABASE_URL,
+        databaseUrlUnpooled: process.env.WHEREOWARE_DATABASE_URL_UNPOOLED,
+      },
     ];
 
     for (const tenantData of tenantsToCreate) {

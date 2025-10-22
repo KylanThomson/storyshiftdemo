@@ -57,8 +57,14 @@ export function brandIdToTenant(id?: BrandId): string {
       return 'osaic';
     case 'asnt':
       return 'asnt';
+    case 'whereoware':
+      return 'whereoware';
     default:
-      return 'lets_go_be_great';
+      // SECURITY: Log and throw error instead of defaulting to prevent data leaks
+      console.error(
+        `Unknown tenant brandId: ${id}, refusing to default to prevent data leak`,
+      );
+      throw new Error(`Unknown tenant: ${id}`);
   }
 }
 

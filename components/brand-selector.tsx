@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { useBranding } from '@/components/branding-provider';
 import { BRAND_LIST } from '@/lib/brands';
 import { Button } from '@/components/ui/button';
@@ -18,11 +18,27 @@ import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import type { BrandId } from '@/lib/brands';
 import { useSWRConfig } from 'swr';
+import useSWR from 'swr';
+
+const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
 export function BrandSelector({ className }: { className?: string }) {
   const { brandId, brand, setBrandById } = useBranding();
   const router = useRouter();
   const { mutate } = useSWRConfig();
+
+  // Fetch user's accessible tenants
+  const { data: tenantsData } = useSWR('/api/user/tenants', fetcher);
+  const userTenantSlugs = useMemo(() => {
+    if (!tenantsData?.tenants) return new Set<string>();
+    return new Set(tenantsData.tenants.map((t: any) => t.slug));
+  }, [tenantsData]);
+
+  // Filter brands to only show those the user has access to
+  const accessibleBrands = useMemo(() => {
+    if (userTenantSlugs.size === 0) return BRAND_LIST; // Show all if not loaded yet
+    return BRAND_LIST.filter((b) => userTenantSlugs.has(b.id));
+  }, [userTenantSlugs]);
 
   const handleBrandChange = useCallback(
     async (newBrandId: string) => {
@@ -95,7 +111,7 @@ export function BrandSelector({ className }: { className?: string }) {
           value={brandId}
           onValueChange={handleBrandChange}
         >
-          {BRAND_LIST.map((b) => (
+          {accessibleBrands.map((b) => (
             <DropdownMenuRadioItem key={b.id} value={b.id}>
               <div className="flex w-full items-center justify-between gap-3">
                 <div className="flex items-center gap-2">

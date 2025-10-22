@@ -29,6 +29,11 @@ async function migrateTenantDatabase(tenant: TenantDatabase) {
       migrationsFolder: resolve(process.cwd(), 'lib/db/migrations'),
     });
 
+    // Also run tenant-specific migrations
+    await migrate(db, {
+      migrationsFolder: resolve(process.cwd(), 'lib/db/migrations/tenant'),
+    });
+
     await client.end();
 
     console.log(`✅ ${tenant.name} migration completed`);
@@ -62,6 +67,11 @@ async function migrateTenantDatabases() {
       name: 'ASNT',
       slug: 'asnt',
       url: process.env.ASNT_DATABASE_URL_UNPOOLED,
+    },
+    {
+      name: 'Whereoware',
+      slug: 'whereoware',
+      url: process.env.WHEREOWARE_DATABASE_URL_UNPOOLED,
     },
   ];
 
