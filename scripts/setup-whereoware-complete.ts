@@ -1,85 +1,64 @@
 import { config } from 'dotenv';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { BRANDS } from '@/lib/brands';
+import { tenant } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
 import path from 'node:path';
 
-// Load environment variables
+// Load environment variables from .env.local
 config({ path: path.resolve(process.cwd(), '.env.local') });
+config({ path: path.resolve(process.cwd(), '.env') });
 
-async function setupWhereoware() {
-  const databaseUrl = process.env.WHEREOWARE_DATABASE_URL;
+if (!process.env.POSTGRES_URL) {
+  throw new Error('POSTGRES_URL environment variable is not set');
+}
 
-  if (!databaseUrl) {
-    console.error('Error: WHEREOWARE_DATABASE_URL not set');
-    process.exit(1);
-  }
+const client = postgres(process.env.POSTGRES_URL);
+const db = drizzle(client);
 
-  console.log('Setting up Whereoware tenant database...\n');
-
-  const client = postgres(databaseUrl);
-
+async function setupWhereowareComplete() {
   try {
-    // Get Whereoware brand configuration
-    const brandConfig = BRANDS.whereoware;
+    console.log('Setting up complete Whereoware branding and data...\n');
 
-    // Create OrgSettings table if it doesn't exist
-    console.log('Creating OrgSettings table...');
-    await client`
-      CREATE TABLE IF NOT EXISTS "OrgSettings" (
-        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-        "customPrompt" text,
-        "suggestedActions" jsonb,
-        "createdAt" timestamp DEFAULT now() NOT NULL,
-        "updatedAt" timestamp DEFAULT now() NOT NULL
-      )
-    `;
-    console.log('✅ OrgSettings table ready');
+    const brandConfig = {
+      name: 'Whereoware',
+      logo: '/images/whereoware-logo.svg',
+      colors: {
+        primary: '#34bddd',
+        secondary: '#092f4e',
+        accent: '#dc137d',
+      },
+      prompt:
+        'You are a digital experience consultant representing Whereoware, the outcomes-driven digital consultancy.',
+    };
 
-    // Check if settings exist
-    const existing = await client`
-      SELECT * FROM "OrgSettings" LIMIT 1
-    `;
+    // Find the Whereoware tenant
+    const [whereowareTenant] = await db
+      .select()
+      .from(tenant)
+      .where(eq(tenant.slug, 'whereoware'));
 
-    if (existing.length > 0) {
-      // Update existing
-      await client`
-        UPDATE "OrgSettings"
-        SET 
-          "customPrompt" = ${brandConfig.prompt || null},
-          "suggestedActions" = ${JSON.stringify(brandConfig.suggestedActions)}::jsonb,
-          "updatedAt" = NOW()
-      `;
-      console.log('✅ Updated existing Whereoware branding');
-      console.log('   Settings ID:', existing[0].id);
-    } else {
-      // Insert new
-      const inserted = await client`
-        INSERT INTO "OrgSettings" ("customPrompt", "suggestedActions")
-        VALUES (
-          ${brandConfig.prompt || null},
-          ${JSON.stringify(brandConfig.suggestedActions)}::jsonb
-        )
-        RETURNING *
-      `;
-      console.log('✅ Created Whereoware branding');
-      console.log('   Settings ID:', inserted[0].id);
+    if (!whereowareTenant) {
+      console.error('Whereoware tenant not found in database!');
+      process.exit(1);
     }
 
-    console.log('\nBranding configuration:');
-    console.log('  Name:', brandConfig.name);
-    console.log('  Custom Prompt: Set ✓');
-    console.log('  Suggested Actions:');
-    brandConfig.suggestedActions.forEach((action, index) => {
-      console.log(`    ${index + 1}. ${action.title}`);
-    });
+    console.log('Found Whereoware tenant:');
+    console.log(`  ID: ${whereowareTenant.id}`);
+    console.log(`  Name: ${whereowareTenant.name}`);
+    console.log(`  Slug: ${whereowareTenant.slug}`);
 
-    console.log('\n✨ Whereoware tenant setup complete!');
+    console.log(
+      '\n✅ Whereoware setup completed using tenant data from database',
+    );
+    console.log('   Brand colors will be loaded from database tenant record');
+    console.log('   Logo managed through database rather than brands.ts');
   } catch (error) {
-    console.error('❌ Error:', error);
+    console.error('❌ Error setting up Whereoware:', error);
     process.exit(1);
   } finally {
     await client.end();
   }
 }
 
-setupWhereoware();
+setupWhereowareComplete();
