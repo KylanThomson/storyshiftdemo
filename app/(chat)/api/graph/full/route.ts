@@ -2,7 +2,6 @@ import { auth } from '@/app/(auth)/auth';
 import { ChatSDKError } from '@/lib/errors';
 import { brandIdToTenant } from '@/lib/graphrag/api';
 import { getTenantGraphRAGServiceBySlug } from '@/lib/graphrag/service';
-import type { BrandId } from '@/lib/brands';
 import type { KGEdge, KGNode } from '@/lib/graphrag/parse-retrieved-facts';
 
 export const maxDuration = 60;
@@ -16,9 +15,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const rawTenant = searchParams.get('tenant') || undefined;
-    const brandId = (searchParams.get('brandId') || undefined) as
-      | BrandId
-      | undefined;
+    const brandId = searchParams.get('brandId') || undefined;
 
     // Use brandId as slug for database lookup, or convert tenant to Neo4j format
     const tenantSlug = brandId || rawTenant;

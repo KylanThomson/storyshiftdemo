@@ -18,6 +18,10 @@ export async function GET() {
         slug: t.tenantSlug,
         name: t.tenantName,
         role: t.role,
+        logoData: t.logoData,
+        brandPrimaryColor: t.brandPrimaryColor,
+        brandSecondaryColor: t.brandSecondaryColor,
+        brandAccentColor: t.brandAccentColor,
       })),
     });
   } catch (error) {

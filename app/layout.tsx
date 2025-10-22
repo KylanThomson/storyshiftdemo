@@ -7,7 +7,8 @@ import { BrandingProvider } from '@/components/branding-provider';
 import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { cookies } from 'next/headers';
-import { BRANDS, defaultBrandId, type BrandId } from '@/lib/brands';
+// BrandId is now just a string for tenant slug
+type BrandId = string;
 import { db, tenant } from '@/lib/db/queries';
 import { eq } from 'drizzle-orm';
 import { getOrgSettings } from '@/lib/db/queries';
@@ -61,10 +62,8 @@ export default async function RootLayout({
 }>) {
   const cookieStore = await cookies();
   const cookieBrand = cookieStore.get('brandId')?.value;
-  const initialBrandId: BrandId =
-    cookieBrand && cookieBrand in BRANDS
-      ? (cookieBrand as BrandId)
-      : defaultBrandId;
+  // No fallback validation needed since brands are now managed via database
+  const initialBrandId: BrandId = cookieBrand ?? 'letsgobegreat';
 
   // Fetch tenant settings from database
   let tenantSettings = null;

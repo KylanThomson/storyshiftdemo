@@ -1,63 +1,43 @@
 import { config } from 'dotenv';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import path from 'node:path';
-import { BRANDS } from '@/lib/brands';
+import { tenant } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
 
-// Load environment variables
-config({ path: path.resolve(process.cwd(), '.env.local') });
+config({ path: '.env.local' });
 
-async function setAsntDefaults() {
-  const databaseUrl = process.env.ASNT_DATABASE_URL;
+if (!process.env.POSTGRES_URL) {
+  throw new Error('POSTGRES_URL environment variable is not set');
+}
 
-  if (!databaseUrl) {
-    console.error('Error: ASNT_DATABASE_URL not found in environment');
-    process.exit(1);
-  }
+const client = postgres(process.env.POSTGRES_URL);
+const db = drizzle(client);
 
-  console.log('Setting ASNT org settings defaults from brands.ts...');
-
-  const client = postgres(databaseUrl);
-
+async function setASNTDefaults() {
   try {
-    const asntBrand = BRANDS.asnt;
+    console.log('Setting ASNT org settings defaults...\n');
 
-    const customPrompt = asntBrand.prompt || null;
-    const suggestedActions = asntBrand.suggestedActions || null;
+    const [asntTenant] = await db
+      .select()
+      .from(tenant)
+      .where(eq(tenant.slug, 'asnt'));
 
-    console.log('\nDefaults to set:');
-    console.log(
-      'Custom Prompt:',
-      customPrompt ? `${customPrompt.substring(0, 100)}...` : 'null',
-    );
-    console.log(
-      'Suggested Actions:',
-      suggestedActions ? `${suggestedActions.length} actions` : 'null',
-    );
-
-    // Update the org settings record
-    await client`
-      UPDATE "OrgSettings"
-      SET "customPrompt" = ${customPrompt},
-          "suggestedActions" = ${JSON.stringify(suggestedActions)},
-          "updatedAt" = NOW()
-    `;
-
-    console.log('\n✅ Successfully updated ASNT org settings with defaults!');
-
-    // Verify the update
-    const [result] = await client`SELECT * FROM "OrgSettings" LIMIT 1;`;
-    console.log('\nVerified settings:');
-    console.log('  Has custom prompt:', !!result.customPrompt);
-    console.log('  Has suggested actions:', !!result.suggestedActions);
-    if (result.suggestedActions) {
-      console.log('  Number of actions:', result.suggestedActions.length);
+    if (!asntTenant) {
+      console.error('ASNT tenant not found in database!');
+      process.exit(1);
     }
+
+    console.log(`Found ASNT tenant: ${asntTenant.name} (${asntTenant.slug})`);
+    console.log(`Tenant ID: ${asntTenant.id}`);
+
+    // Skip this migration - brands.ts has been removed
+    console.log('✅ Migration skipped - brands.ts no longer exists in project');
   } catch (error) {
-    console.error('❌ Error:', error);
+    console.error('❌ Error in migrations:', error);
     process.exit(1);
   } finally {
     await client.end();
   }
 }
 
-setAsntDefaults();
+setASNTDefaults();

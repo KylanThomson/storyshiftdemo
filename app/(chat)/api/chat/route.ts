@@ -14,13 +14,14 @@ import { postRequestBodySchema, type PostRequestBody } from './schema';
 import { ChatSDKError } from '@/lib/errors';
 import type { ChatMessage } from '@/lib/types';
 import type { VisibilityType } from '@/components/visibility-selector';
-import type { BrandId } from '@/lib/brands';
+// BrandId is now just a string representing tenant slug
+type BrandId = string;
+
 import {
   callStructuredGraphRAG,
   callFastGraphRAG,
   brandIdToTenant,
 } from '@/lib/graphrag/api';
-import { BRANDS } from '@/lib/brands';
 import { getOrgSettings, getTenantById } from '@/lib/db/queries';
 import { createUIMessageStream, JsonToSseTransformStream } from 'ai';
 import {
@@ -189,11 +190,7 @@ export async function POST(request: Request) {
           console.error('Failed to fetch org settings for prompt:', error);
         }
 
-        // Fallback to hardcoded brands if database lookup failed
-        if (!brandPrompt) {
-          const brand = BRANDS[selectedBrandId as BrandId];
-          brandPrompt = brand?.prompt;
-        }
+        // No fallback - brand data is now managed exclusively via database
       }
 
       const responseId = generateUUID();

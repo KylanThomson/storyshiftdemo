@@ -9,14 +9,26 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  BRANDS,
-  BRAND_LIST,
-  defaultBrandId,
-  type Brand,
-  type BrandId,
-  type SuggestedAction,
-} from '@/lib/brands';
+// Brand types are now managed via database
+type BrandId = string;
+type SuggestedAction = {
+  title: string;
+  label: string;
+  action: string;
+};
+
+type Brand = {
+  id: BrandId;
+  name: string;
+  logo: string; // path under /public
+  colors: {
+    primary: string; // hex e.g. '#253E88'
+    secondary: string; // hex
+    accent: string; // hex
+  } | null;
+  suggestedActions: SuggestedAction[];
+  prompt?: string;
+};
 import type { Tenant } from '@/lib/db/schema';
 
 type BrandingContextType = {
@@ -173,19 +185,17 @@ export function BrandingProvider({
   orgSettings?: OrgSettings | null;
 }) {
   const [brandId, setBrandId] = useState<BrandId>(
-    initialBrandId ?? defaultBrandId,
+    initialBrandId ?? 'letsgobegreat',
   );
 
-  // Merge database settings with hardcoded brand data
+  // Now using database-driven branding - use provided tenantSettings if available
   const brand = useMemo<Brand>(() => {
-    const baseBrand = BRANDS[brandId];
-
-    // If we have tenant settings from database, use them to override hardcoded values
+    // If we have tenant settings from database, create brand from them
     if (tenantSettings) {
       return {
-        ...baseBrand,
+        id: tenantSettings.slug,
         name: tenantSettings.name,
-        logo: tenantSettings.logoData || baseBrand.logo,
+        logo: tenantSettings.logoData || '/images/storyshift-logo.svg',
         colors:
           tenantSettings.brandPrimaryColor &&
           tenantSettings.brandSecondaryColor &&
@@ -195,14 +205,22 @@ export function BrandingProvider({
                 secondary: tenantSettings.brandSecondaryColor,
                 accent: tenantSettings.brandAccentColor,
               }
-            : baseBrand.colors,
-        suggestedActions:
-          orgSettings?.suggestedActions || baseBrand.suggestedActions,
-        prompt: orgSettings?.customPrompt || baseBrand.prompt,
+            : null,
+        suggestedActions: orgSettings?.suggestedActions || [],
+        prompt: orgSettings?.customPrompt || undefined,
       };
     }
 
-    return baseBrand;
+    // Fallback to default brand if no tenant settings
+    return {
+      id: brandId,
+      name: 'Storyshift',
+      logo: '/images/storyshift-logo.svg',
+      colors: null,
+      suggestedActions: [],
+      prompt:
+        "You are Brad, CEO of Storyshift and the writer of this blog. Use samples of my writing to respond back in my tone and voice when you answer the visitor's question:",
+    };
   }, [brandId, tenantSettings, orgSettings]);
 
   const baselineRef = useRef<BaselineVars | null>(null);
@@ -332,7 +350,7 @@ export function BrandingProvider({
 
   const value = useMemo(
     () => ({
-      brands: BRAND_LIST,
+      brands: [], // TODO: Fetch from database - brands now managed via database
       brandId,
       brand,
       setBrandById,

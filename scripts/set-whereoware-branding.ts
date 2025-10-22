@@ -2,7 +2,6 @@ import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { orgSettings } from '@/lib/db/schema';
-import { BRANDS } from '@/lib/brands';
 import path from 'node:path';
 
 // Load environment variables
@@ -25,15 +24,38 @@ async function setWhereowareBranding() {
   const db = drizzle(client);
 
   try {
-    // Get Whereoware brand configuration
-    const brandConfig = BRANDS.whereoware;
-
-    if (!brandConfig) {
-      console.error(
-        'Error: Whereoware brand configuration not found in lib/brands.ts',
-      );
-      process.exit(1);
-    }
+    // Hardcoded Whereoware brand configuration (since brands.ts was removed)
+    const brandConfig = {
+      name: 'Whereoware',
+      prompt:
+        'You are a digital experience consultant representing Whereoware, the outcomes-driven digital consultancy. Use the retrieved information to provide expert guidance on digital strategy, marketing activation, UX design, digital platforms, and data analytics.',
+      suggestedActions: [
+        {
+          title: 'How can digital transformation',
+          label: 'drive measurable business growth?',
+          action:
+            'How can digital transformation drive measurable business growth and customer satisfaction?',
+        },
+        {
+          title: 'What makes an effective',
+          label: 'omni-channel customer experience?',
+          action:
+            'What makes an effective omni-channel customer experience strategy that increases engagement and loyalty?',
+        },
+        {
+          title: 'How do I optimize',
+          label: 'my digital platform for conversions?',
+          action:
+            'How do I optimize my digital platform and content strategy for higher conversion rates and revenue?',
+        },
+        {
+          title: 'What are best practices',
+          label: 'for data-driven personalization?',
+          action:
+            'What are best practices for implementing data-driven personalization and marketing automation?',
+        },
+      ],
+    };
 
     console.log('Brand configuration:');
     console.log(`  Name: ${brandConfig.name}`);
@@ -46,15 +68,12 @@ async function setWhereowareBranding() {
     const [existing] = await db.select().from(orgSettings).limit(1);
 
     if (existing) {
-      // Update existing settings
-      await db
-        .update(orgSettings)
-        .set({
-          customPrompt: brandConfig.prompt || null,
-          suggestedActions: brandConfig.suggestedActions,
-          updatedAt: new Date(),
-        })
-        .where(db.$count(orgSettings)); // Update all records (should only be one)
+      // Update existing settings  (there should only be one org settings record)
+      await db.update(orgSettings).set({
+        customPrompt: brandConfig.prompt || null,
+        suggestedActions: brandConfig.suggestedActions,
+        updatedAt: new Date(),
+      });
 
       console.log('\n✅ Successfully updated Whereoware branding!');
       console.log('   Settings ID:', existing.id);

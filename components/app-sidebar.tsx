@@ -16,7 +16,12 @@ import {
   SidebarMenu,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { UI_SIZES } from '@/lib/brands';
+// UI sizing hints for logo placements (previously in brands.ts)
+const UI_SIZES = {
+  sidebar: 96,
+  header: 40,
+  default: 32,
+} as const;
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export function AppSidebar({
