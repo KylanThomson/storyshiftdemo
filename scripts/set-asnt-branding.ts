@@ -1,99 +1,116 @@
 import { config } from 'dotenv';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { eq } from 'drizzle-orm';
 import { tenant } from '@/lib/db/schema';
-import { BRANDS } from '@/lib/brands';
-import path from 'node:path';
-import fs from 'node:fs';
+import { eq } from 'drizzle-orm';
 
 // Load environment variables
-config({ path: path.resolve(process.cwd(), '.env.local') });
+config({ path: '.env.local' });
 
-async function setAsntBranding() {
-  if (!process.env.POSTGRES_URL) {
-    console.error('Error: POSTGRES_URL not found in environment');
-    process.exit(1);
-  }
+if (!process.env.POSTGRES_URL) {
+  throw new Error('POSTGRES_URL environment variable is not set');
+}
 
-  console.log('Setting ASNT branding (colors and logo) from brands.ts...');
+const client = postgres(process.env.POSTGRES_URL);
+const db = drizzle(client);
 
-  const client = postgres(process.env.POSTGRES_URL);
-  const db = drizzle(client);
-
+async function convertImageToBase64(imagePath: string): Promise<string | null> {
   try {
-    const asntBrand = BRANDS.asnt;
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
 
-    // Read logo file and convert to base64
-    const logoPath = path.resolve(
-      process.cwd(),
-      'public',
-      asntBrand.logo.replace(/^\//, ''),
-    );
-    let logoData: string | null = null;
-    let logoMimeType: string | null = null;
+    const fullPath = path.join(process.cwd(), 'public', imagePath);
+    const imageBuffer = await fs.readFile(fullPath);
 
-    if (fs.existsSync(logoPath)) {
-      const logoBuffer = fs.readFileSync(logoPath);
-      const base64Data = logoBuffer.toString('base64');
+    const ext = path.extname(imagePath).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+    };
 
-      // Determine mime type from extension
-      const ext = path.extname(logoPath).toLowerCase();
-      if (ext === '.png') logoMimeType = 'image/png';
-      else if (ext === '.jpg' || ext === '.jpeg') logoMimeType = 'image/jpeg';
-      else if (ext === '.svg') logoMimeType = 'image/svg+xml';
-      else if (ext === '.webp') logoMimeType = 'image/webp';
+    const mimeType = mimeTypes[ext] || 'image/png';
+    const base64 = imageBuffer.toString('base64');
+    const dataUrl = `data:${mimeType};base64,${base64}`;
 
-      // Store as data URL format
-      logoData = `data:${logoMimeType};base64,${base64Data}`;
+    return dataUrl;
+  } catch (error) {
+    console.error(`Failed to read image ${imagePath}:`, error);
+    return null;
+  }
+}
 
-      console.log('✅ Logo file found and encoded as data URL');
-    } else {
-      console.warn(`⚠️  Logo file not found at: ${logoPath}`);
-    }
+async function setASNTBranding() {
+  try {
+    console.log('Setting ASNT branding (colors and logo)...\n');
 
-    console.log('\nBranding to set:');
-    console.log('Colors:');
-    console.log('  Primary:', asntBrand.colors?.primary);
-    console.log('  Secondary:', asntBrand.colors?.secondary);
-    console.log('  Accent:', asntBrand.colors?.accent);
-    console.log(
-      'Logo:',
-      logoData ? `${logoMimeType} (${logoData.length} bytes)` : 'Not found',
-    );
+    const brandConfig = {
+      name: 'ASNT',
+      logo: '/images/asnt-logo.png',
+      colors: {
+        primary: '#00adee',
+        secondary: '#00324e',
+        accent: '#faa72d',
+      },
+      prompt:
+        'You are a dedicated professional representing ASNT, the premier professional society for nondestructive testing professionals.',
+    };
 
-    // Update tenant branding
-    await db
-      .update(tenant)
-      .set({
-        brandPrimaryColor: asntBrand.colors?.primary || null,
-        brandSecondaryColor: asntBrand.colors?.secondary || null,
-        brandAccentColor: asntBrand.colors?.accent || null,
-        logoData: logoData,
-        logoMimeType: logoMimeType,
-      })
-      .where(eq(tenant.slug, 'asnt'));
-
-    console.log('\n✅ Successfully updated ASNT branding!');
-
-    // Verify the update
-    const [result] = await db
+    const [asntTenant] = await db
       .select()
       .from(tenant)
       .where(eq(tenant.slug, 'asnt'));
 
-    console.log('\nVerified branding:');
-    console.log('  Primary color:', result.brandPrimaryColor);
-    console.log('  Secondary color:', result.brandSecondaryColor);
-    console.log('  Accent color:', result.brandAccentColor);
-    console.log('  Has logo:', !!result.logoData);
-    console.log('  Logo mime type:', result.logoMimeType);
+    if (!asntTenant) {
+      console.error('ASNT tenant not found in database!');
+      process.exit(1);
+    }
+
+    console.log('Found ASNT tenant:');
+    console.log(`  ID: ${asntTenant.id}`);
+    console.log(`  Name: ${asntTenant.name}`);
+    console.log(`  Slug: ${asntTenant.slug}`);
+
+    const logoData = await convertImageToBase64(brandConfig.logo);
+
+    if (!logoData) {
+      console.error('Failed to convert ASNT logo to base64');
+      process.exit(1);
+    }
+
+    console.log('Logo converted successfully');
+
+    const [updatedTenant] = await db
+      .update(tenant)
+      .set({
+        name: brandConfig.name,
+        logoData: logoData,
+        logoMimeType: 'image/png',
+        brandPrimaryColor: brandConfig.colors.primary,
+        brandSecondaryColor: brandConfig.colors.secondary,
+        brandAccentColor: brandConfig.colors.accent,
+        customPrompt: brandConfig.prompt,
+      })
+      .where(eq(tenant.slug, 'asnt'))
+      .returning();
+
+    console.log('\n✅ Successfully updated ASNT tenant branding!');
+    console.log(`   Tenant ID: ${updatedTenant.id}`);
+    console.log(`   Updated name: ${updatedTenant.name}`);
+    console.log(`   Logo set: ${updatedTenant.logoData ? 'Yes' : 'No'}`);
+    console.log(`   Brand colors:`);
+    console.log(`     Primary: ${updatedTenant.brandPrimaryColor}`);
+    console.log(`     Secondary: ${updatedTenant.brandSecondaryColor}`);
+    console.log(`     Accent: ${updatedTenant.brandAccentColor}`);
   } catch (error) {
-    console.error('❌ Error:', error);
+    console.error('❌ Error setting ASNT logo and colors:', error);
     process.exit(1);
   } finally {
     await client.end();
   }
 }
 
-setAsntBranding();
+setASNTBranding();

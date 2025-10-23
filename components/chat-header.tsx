@@ -7,7 +7,12 @@ import { useWindowSize } from 'usehooks-ts';
 import { Logo } from '@/components/logo';
 import { SidebarToggle } from '@/components/sidebar-toggle';
 import { Button } from '@/components/ui/button';
-import { UI_SIZES } from '@/lib/brands';
+// UI sizing hints for logo placements (previously in brands.ts)
+const UI_SIZES = {
+  sidebar: 96,
+  header: 40,
+  default: 32,
+} as const;
 import { BrandSelector } from '@/components/brand-selector';
 import { FullGraphSheet } from '@/components/full-graph-sheet';
 import { DocsDropdown } from '@/components/docs-dropdown';

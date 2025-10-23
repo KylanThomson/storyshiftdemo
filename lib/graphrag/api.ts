@@ -1,4 +1,5 @@
-import type { BrandId } from '@/lib/brands';
+// BrandId is now just a string representing tenant slug
+type BrandId = string;
 
 // Structured output types matching your cloud function
 export type StructuredResponse = {
