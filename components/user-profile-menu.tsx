@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { UserMenuItems } from '@/components/user-menu-items';
+import { UserDropdownContent } from '@/components/user-dropdown-content';
 
 export function UserProfileMenu({
   session,
@@ -48,7 +48,7 @@ export function UserProfileMenu({
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <UserMenuItems isOrgAdmin={isOrgAdmin} />
+        <UserDropdownContent isOrgAdmin={isOrgAdmin} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -6,6 +6,7 @@ const config = {
   testMatch: ['**/*.test.ts', '**/*.test.tsx'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
+    '\\.(css|less|scss|sass)$': '<rootDir>/tests/__mocks__/styleMock.js',
   },
   collectCoverageFrom: [
     'app/**/*.{ts,tsx}',
@@ -27,6 +28,9 @@ const config = {
       },
     ],
   },
+  transformIgnorePatterns: [
+    'node_modules/(?!(bcrypt-ts|next-auth|nanoid|react-markdown|remark-gfm|unist-.*|unified|bail|is-plain-obj|trough|vfile|vfile-message|mdast-.*|micromark.*|decode-named-character-reference|character-entities|property-information|hast-util-whitespace|space-separated-tokens|comma-separated-tokens|ccount|escape-string-regexp|markdown-table)/)',
+  ],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
 };
 

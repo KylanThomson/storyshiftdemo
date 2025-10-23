@@ -11,7 +11,14 @@ import { convertToUIMessages } from '@/lib/utils';
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const { id } = params;
-  const chat = await getChatById({ id });
+
+  // Read tenant context from cookies
+  const cookieStore = await cookies();
+  const tenantSlug =
+    cookieStore.get('currentTenantSlug')?.value ||
+    cookieStore.get('brandId')?.value;
+
+  const chat = await getChatById({ id, tenantSlug });
 
   if (!chat) {
     notFound();
@@ -20,7 +27,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   const session = await auth();
 
   if (!session) {
-    redirect('/api/auth/guest');
+    redirect('/login');
   }
 
   // Check if user is admin of ANY tenant
@@ -43,11 +50,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
   const messagesFromDb = await getMessagesByChatId({
     id,
+    tenantSlug,
   });
 
   const uiMessages = convertToUIMessages(messagesFromDb);
 
-  const cookieStore = await cookies();
   const chatModelFromCookie = cookieStore.get('chat-model');
 
   if (!chatModelFromCookie) {
