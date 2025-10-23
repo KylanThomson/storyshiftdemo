@@ -2,7 +2,6 @@
 
 import { Settings, Building2 } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
-import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -20,21 +19,13 @@ export function UserDropdownContent({
 }) {
   const router = useRouter();
   const { data, status } = useSession();
-  const { setTheme, resolvedTheme } = useTheme();
 
   const isGuest = guestRegex.test(data?.user?.email ?? '');
 
   return (
     <>
-      <DropdownMenuItem
-        className="cursor-pointer"
-        onSelect={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-      >
-        {`Toggle ${resolvedTheme === 'light' ? 'dark' : 'light'} mode`}
-      </DropdownMenuItem>
       {!isGuest && (
         <>
-          <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/settings" className="cursor-pointer">
               <Settings className="mr-2 h-4 w-4" />
