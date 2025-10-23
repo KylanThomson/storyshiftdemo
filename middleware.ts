@@ -39,16 +39,19 @@ export async function middleware(request: NextRequest) {
     secureCookie: !isDevelopmentEnvironment,
   });
 
-  if (!token) {
-    const redirectUrl = encodeURIComponent(request.url);
-
-    return NextResponse.redirect(
-      new URL(`/api/auth/guest?redirectUrl=${redirectUrl}`, request.url),
-    );
-  }
-
   const isGuest = guestRegex.test(token?.email ?? '');
 
+  // Allow unauthenticated users to access login and register pages
+  if (!token && ['/login', '/register'].includes(pathname)) {
+    return NextResponse.next();
+  }
+
+  // Redirect unauthenticated users to login
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  // Redirect authenticated (non-guest) users away from auth pages
   if (token && !isGuest && ['/login', '/register'].includes(pathname)) {
     return NextResponse.redirect(new URL('/', request.url));
   }

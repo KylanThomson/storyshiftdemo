@@ -85,22 +85,6 @@ providers.push(
   }),
 );
 
-// Add Guest credentials provider
-providers.push(
-  Credentials({
-    id: 'guest',
-    credentials: {},
-    async authorize() {
-      const [guestUser] = await createGuestUser();
-      return {
-        id: guestUser.id,
-        email: guestUser.email,
-        type: 'guest' as UserType,
-      };
-    },
-  }),
-);
-
 // Add Okta provider if configured
 if (
   process.env.AUTH_USE_OKTA === 'true' &&
